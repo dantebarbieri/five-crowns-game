@@ -74,8 +74,8 @@ A round cannot run forever:
    round is scored.
 
 In 20,000 mixed-table games per player count (2, 4 and 7, both rule sets), no round
-reached the limit. The longest took 34 laps, with Random at the table. Among tables
-of one bot, the longest without Random was 25.5. Tables of four Randoms do reach the
+reached the limit; the longest took 34 laps. Those tables could include Random. At
+tables of one bot other than Random, the longest was 25.5. Tables of four Randoms do reach the
 limit, in about 11% to 13% of rounds.
 
 ## Bots

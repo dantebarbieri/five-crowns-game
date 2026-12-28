@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import type { Suit } from '@/types';
 import { SUITS } from '@/lib/cards';
 import { PALETTES, SUIT_PATHS, SuitMark, type Palette } from './suits';
@@ -6,6 +6,12 @@ import { PALETTES, SUIT_PATHS, SuitMark, type Palette } from './suits';
 const GOLD = '#e8b13d';
 const GOLD_DARK = '#9a6a10';
 const INK = '#23262e';
+
+/*
+ * Moving parts carry a `part-*` class. `index.css` plays them once when the card
+ * gets a `data-play` value. Wrap a part in its own group: a CSS transform
+ * replaces a `transform` attribute on the same element.
+ */
 
 /** Cloth pattern, different for every suit, clipped to the robe. */
 function Cloth({ suit, palette }: { suit: Suit; palette: Palette }) {
@@ -48,7 +54,7 @@ function Face({ palette, stern }: { palette: Palette; stern?: boolean }) {
       <path d="M46.5 44h7v8.5q-3.5 2.5-7 0Z" fill={palette.skin} />
       <path d="M46.5 46.5q3.5 2.6 7 0v2.2q-3.5 2.6-7 0Z" fill={INK} opacity="0.18" />
       <ellipse cx="50" cy="37.5" rx="8.4" ry="10" fill={palette.skin} />
-      <g fill={INK}>
+      <g className="part-eyes" fill={INK}>
         <ellipse cx="46.6" cy="37" rx="1.05" ry="1.3" />
         <ellipse cx="53.4" cy="37" rx="1.05" ry="1.3" />
       </g>
@@ -70,11 +76,13 @@ function King({ suit, palette }: { suit: Suit; palette: Palette }) {
   };
   return (
     <>
+      <g className="part-head">
       <path d="M40.6 30q-2.6 9 .6 18h17.6q3.2-9 .6-18Z" fill={palette.hair} />
       <Face palette={palette} stern />
       <path d={beard[suit]} fill={palette.hair} />
       <path d="M50 42.4q-3.6-1.6-6 1 3.4 1.4 6 .4 2.6 1 6-.4-2.4-2.6-6-1Z" fill={palette.dark} opacity="0.55" />
       <path d="M48.2 45h3.6" stroke="#8f3b34" strokeWidth="1.1" strokeLinecap="round" />
+      <g className="part-crown">
       <path
         d="M39.4 30.5 36.8 17l7 5.6L50 14l6.2 8.6 7-5.6-2.6 13.5Q50 27.6 39.4 30.5Z"
         fill={GOLD}
@@ -89,7 +97,9 @@ function King({ suit, palette }: { suit: Suit; palette: Palette }) {
       {[36.8, 50, 63.2].map((x) => (
         <circle key={x} cx={x} cy={x === 50 ? 13.8 : 16.8} r="1.5" fill={palette.main} />
       ))}
-      <g>
+      </g>
+      </g>
+      <g className="part-prop">
         <path d="M69 34v40" stroke={GOLD} strokeWidth="2.2" />
         <circle cx="69" cy="28.5" r="6" fill="#fff7dc" stroke={GOLD_DARK} strokeWidth="0.8" />
         <SuitMark suit={suit} x={69} y={28.5} size={8} />
@@ -123,6 +133,7 @@ function Queen({ suit, palette }: { suit: Suit; palette: Palette }) {
   };
   return (
     <>
+      <g className="part-head">
       <g fill={palette.hair}>{hair[suit]}</g>
       <Face palette={palette} />
       <path d="M41.2 36q.8-8.5 8.8-9.5 8 1 8.8 9.5 1.6-11-8.8-12-10.4 1-8.8 12Z" fill={palette.hair} />
@@ -142,8 +153,9 @@ function Queen({ suit, palette }: { suit: Suit; palette: Palette }) {
       {[39.5, 60.5].map((x) => (
         <circle key={x} cx={x} cy={20} r="1.3" fill="#fff7dc" stroke={GOLD_DARK} strokeWidth="0.4" />
       ))}
+      </g>
       <path d="M43 52q7 6.5 14 0" fill="none" stroke="#fff7dc" strokeWidth="1.5" strokeDasharray="0.1 2.1" strokeLinecap="round" />
-      <g>
+      <g className="part-prop part-prop-left">
         <path d="M31 72Q33 60 31.5 51" stroke={palette.dark} strokeWidth="1.4" fill="none" />
         <circle cx="31.5" cy="45" r="6.2" fill="#fff7dc" stroke={GOLD_DARK} strokeWidth="0.7" />
         <SuitMark suit={suit} x={31.5} y={45} size={8.5} />
@@ -163,6 +175,7 @@ function Jack({ suit, palette }: { suit: Suit; palette: Palette }) {
   };
   return (
     <>
+      <g className="part-head">
       <path
         d={
           suit === 'clubs' || suit === 'spades'
@@ -174,11 +187,14 @@ function Jack({ suit, palette }: { suit: Suit; palette: Palette }) {
       <Face palette={palette} />
       <path d="M47.4 43.5q2.6 1.5 5 -.300" stroke="#9c4a40" strokeWidth="1.1" fill="none" strokeLinecap="round" />
       <path d="M41.3 34.5q3-5.5 8.7-5.5t8.7 5.5q1-6-1-7H42.3q-2 1-1 7Z" fill={palette.hair} />
+      <g className="part-feather">
       <path d="M61 25Q71 21 73 11q-9-.500-14 11Z" fill={palette.light} stroke={palette.dark} strokeWidth="0.7" />
       <path d="M60.5 24.5Q67 20 71.5 12.5" stroke={palette.dark} strokeWidth="0.7" fill="none" />
+      </g>
       <path d={cap[suit]} fill={palette.dark} />
       <path d="M37.8 28.6q12-5.3 25-.600l-.200 3.4q-12-4.3-24.6.400Z" fill={GOLD} />
       <circle cx="60.5" cy="26.5" r="2" fill={GOLD} stroke={GOLD_DARK} strokeWidth="0.6" />
+      </g>
       <path
         d="M38.5 52.5q2.5-3 5.5-1.5 2.5-2.5 6-1 3.5-1.5 6 1 3-1.5 5.5 1.5-2 3.5-5 3-3 2.5-6.5 1.5-3.5 1-6.5-1.5-3 .500-5-3Z"
         fill="#fffaf0"
@@ -203,7 +219,6 @@ function CourtHalf({ rank, suit, clip }: { rank: 11 | 12 | 13; suit: Suit; clip:
       {/* Two suits look the other way, so neighbors are easy to tell apart. */}
       <g transform={suit === 'clubs' || suit === 'diamonds' ? 'matrix(-1 0 0 1 100 0)' : undefined}>
         {rank !== 11 && <path d={robe} fill={palette.dark} transform="translate(0 -1.5)" />}
-        {rank === 12 && null}
         <path d={robe} fill={palette.main} />
         <g clipPath={`url(#${clip}-robe)`}>
           <Cloth suit={suit} palette={palette} />
@@ -303,14 +318,15 @@ export function JokerArt() {
         );
       })}
       <path d="M31 76Q50 60 69 76l-1.5 5Q50 66 32.5 81Z" fill={GOLD} stroke={GOLD_DARK} strokeWidth="0.7" />
-      {points.map(({ suit, tip: [x, y] }) => (
-        <g key={suit}>
+      {points.map(({ suit, tip: [x, y] }, i) => (
+        <g key={suit} className="part-bell" style={{ '--bell': i } as CSSProperties}>
           <circle cx={x} cy={y} r="6.3" fill="#fff7dc" stroke={GOLD_DARK} strokeWidth="1" />
           <SuitMark suit={suit} x={x} y={y} size={8.5} />
         </g>
       ))}
       <g fill={INK}>
-        <path d="M44 80.5l1.4 3.2-1.4 3.2-1.4-3.2ZM56 80.5l1.4 3.2-1.4 3.2-1.4-3.2Z" />
+        <path d="M44 80.5l1.4 3.2-1.4 3.2-1.4-3.2Z" />
+        <path className="part-wink" d="M56 80.5l1.4 3.2-1.4 3.2-1.4-3.2Z" />
       </g>
       <circle cx="50" cy="88.5" r="2.5" fill="#c8233a" />
       <path d="M41.5 91.5q8.5 8 17 0-1.5 7-8.5 7t-8.5-7Z" fill="#861226" />

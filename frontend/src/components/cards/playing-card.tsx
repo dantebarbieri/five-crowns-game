@@ -44,7 +44,11 @@ function Corner({ rank, suit, wild }: { rank: number; suit: Suit; wild: boolean 
         {rankLabel(rank)}
       </text>
       <SuitMark suit={suit} x={14} y={43.5} size={18} />
-      {wild && <path d={CROWN} fill={WILD_INK} transform="translate(14 61) scale(0.82)" />}
+      {wild && (
+        <g className="part-wild-crown">
+          <path d={CROWN} fill={WILD_INK} transform="translate(14 61) scale(0.82)" />
+        </g>
+      )}
     </g>
   );
 }
@@ -131,7 +135,7 @@ function FaceArt({ code, wild, simple, id }: { code: CardCode; wild: boolean; si
         </BothCorners>
       )}
       {wild && !simple && (
-        <g>
+        <g className="part-ribbon">
           <path d="M22 61h56l-4.5 9 4.5 9H22l4.5-9Z" fill="#7a4300" />
           <path d="M22 61h56l-4.5 9 4.5 9H22l4.5-9Z" fill="none" stroke="#fff3cf" strokeWidth="1" />
           <text
@@ -152,6 +156,9 @@ function FaceArt({ code, wild, simple, id }: { code: CardCode; wild: boolean; si
   );
 }
 
+/** Drawn from the deck or a pile, discarded, or its rank just turned wild. */
+export type CardMoment = 'drawn' | 'played' | 'wild';
+
 export interface PlayingCardProps {
   /** Null shows the back. */
   card: CardCode | null;
@@ -162,6 +169,14 @@ export interface PlayingCardProps {
   /** Can be drawn or discarded onto now. */
   target?: boolean;
   disabled?: boolean;
+  /**
+   * Why the card just arrived. Its picture moves once, then settles. Mount the
+   * card again (with a new `key`) to play it again. A face-down card never moves,
+   * so nothing hints at what it is.
+   */
+  play?: CardMoment;
+  /** Length of that motion in milliseconds. 0 skips it. */
+  playMs?: number;
   /** Skip the accessible name when a parent button already gives it. */
   decorative?: boolean;
   className?: string;
@@ -178,6 +193,8 @@ export const PlayingCard = memo(function PlayingCard({
   selected,
   target,
   disabled,
+  play,
+  playMs = 560,
   decorative,
   className,
   style,
@@ -192,7 +209,8 @@ export const PlayingCard = memo(function PlayingCard({
     <div
       className={cn('playing-card shrink-0 select-none', className)}
       data-state={state}
-      style={{ width, ...style }}
+      data-play={card !== null && playMs > 0 ? play : undefined}
+      style={{ width, '--play-ms': `${playMs}ms`, ...style } as CSSProperties}
       {...(decorative
         ? { 'aria-hidden': true }
         : { role: 'img', 'aria-label': card === null ? 'Face-down card' : cardName(card, wildRank) })}

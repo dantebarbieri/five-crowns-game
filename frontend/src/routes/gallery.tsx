@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'reac
 import { Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { HandView } from '@/components/cards/hand-view';
-import { FlipCard, PlayingCard } from '@/components/cards/playing-card';
+import { FlipCard, PlayingCard, type CardMoment } from '@/components/cards/playing-card';
 import { SuitIcon } from '@/components/cards/suits';
 import { Deck, Pile, TableView, WildBadge } from '@/components/cards/table-view';
 import fixture from '@/fixtures/gallery.json';
@@ -249,7 +249,7 @@ function MotionDemo() {
             className="relative"
             style={{ marginLeft: i === 0 ? 0 : -22 }}
           >
-            <PlayingCard card={card} wildRank={7} width={68} />
+            <PlayingCard card={card} wildRank={7} width={68} play="drawn" />
           </div>
         ))}
       </div>
@@ -340,6 +340,43 @@ function Faces() {
   );
 }
 
+const PICTURES: { card: CardCode; play: CardMoment; label: string; wildRank?: number }[] = [
+  { card: 'K*', play: 'drawn', label: 'Draw the king' },
+  { card: 'QH', play: 'drawn', label: 'Draw the queen' },
+  { card: 'JC', play: 'played', label: 'Discard the jack' },
+  { card: 'Joker', play: 'drawn', label: 'Draw the joker' },
+  { card: '7D', play: 'wild', label: 'Turn 7s wild', wildRank: 7 },
+];
+
+function PictureDemo() {
+  const [plays, setPlays] = useState<number[]>(PICTURES.map(() => 0));
+  return (
+    <Felt>
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
+        {PICTURES.map(({ card, play, label, wildRank }, i) => (
+          <div key={card} className="space-y-3">
+            <PlayingCard
+              key={plays[i]}
+              card={card}
+              wildRank={play === 'wild' && plays[i] === 0 ? undefined : wildRank}
+              width={180}
+              className="!w-full"
+              play={plays[i] > 0 ? play : undefined}
+            />
+            <Button
+              variant="secondary"
+              className="w-full"
+              onClick={() => setPlays(plays.map((n, at) => (at === i ? n + 1 : n)))}
+            >
+              {label}
+            </Button>
+          </div>
+        ))}
+      </div>
+    </Felt>
+  );
+}
+
 const STATES = [
   { name: 'Normal', props: {} },
   { name: 'Selected', props: { selected: true } },
@@ -404,6 +441,14 @@ export default function GalleryRoute() {
 
       <Section id="motion" title="Motion" note="With reduced motion turned on in your system, cards change place without moving.">
         <MotionDemo />
+      </Section>
+
+      <Section
+        id="pictures"
+        title="Moving pictures"
+        note="Pictured cards move once when they are drawn, discarded or turn wild, then stay still. First examples; each character gets its own gesture later."
+      >
+        <PictureDemo />
       </Section>
 
       <Section id="states" title="States and sizes">

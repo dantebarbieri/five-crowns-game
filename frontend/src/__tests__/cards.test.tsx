@@ -36,6 +36,18 @@ test('a face-down card does not reveal anything', () => {
   expect(screen.getByRole('img', { name: 'Face-down card' })).toHaveTextContent('');
 });
 
+test('only a face-up card can move, so a hidden draw gives nothing away', () => {
+  const { container } = render(
+    <>
+      <PlayingCard card={null} play="drawn" />
+      <PlayingCard card="KH" play="drawn" />
+      <PlayingCard card="KH" play="drawn" playMs={0} />
+    </>,
+  );
+  const plays = [...container.querySelectorAll('.playing-card')].map((el) => el.getAttribute('data-play'));
+  expect(plays).toEqual([null, 'drawn', null]);
+});
+
 function Harness() {
   const [hand, setHand] = useState(handFromCards(['3H', '9C', 'KD']));
   const [selected, setSelected] = useState<Set<string>>(new Set());

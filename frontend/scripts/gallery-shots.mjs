@@ -10,7 +10,7 @@ const SCREENS = [
   { name: 'phone', width: 390, height: 844, scale: 2, touch: true },
   { name: 'desktop', width: 1440, height: 900, scale: 1, touch: false },
 ];
-const SECTIONS = ['courts', 'hands', 'janet', 'standard', 'last', 'motion', 'states', 'faces'];
+const SECTIONS = ['courts', 'hands', 'janet', 'standard', 'last', 'motion', 'pictures', 'states', 'faces'];
 
 const browser = await chromium.launch();
 let failed = false;

@@ -10,6 +10,7 @@ use crate::error::{GameError, Result};
 use crate::game::{ENGINE_REV, Game, PlayerAction};
 use crate::history::GameHistory;
 use crate::rules::rules_by_id;
+use crate::seed::GameSeed;
 use crate::strategies::strategy_by_name;
 
 pub const SAVE_FORMAT: &str = "five-crowns-save";
@@ -33,22 +34,26 @@ pub struct SavedGame {
     pub version: u32,
     pub engine_rev: u32,
     pub rules: String,
-    /// Kept below 2^53 by everything that creates games, so JavaScript can
-    /// hold it exactly.
-    pub seed: u64,
+    /// Numbers stay below 2^53, so JavaScript can hold them exactly.
+    pub seed: GameSeed,
     pub seats: Vec<Seat>,
     pub actions: Vec<PlayerAction>,
 }
 
 impl SavedGame {
-    pub fn new(rules: &str, seed: u64, seats: Vec<Seat>, actions: Vec<PlayerAction>) -> Self {
+    pub fn new(
+        rules: &str,
+        seed: impl Into<GameSeed>,
+        seats: Vec<Seat>,
+        actions: Vec<PlayerAction>,
+    ) -> Self {
         SavedGame {
             format: SAVE_FORMAT.into(),
             notice: SAVE_NOTICE.into(),
             version: SAVE_VERSION,
             engine_rev: ENGINE_REV,
             rules: rules.into(),
-            seed,
+            seed: seed.into(),
             seats,
             actions,
         }

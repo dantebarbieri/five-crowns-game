@@ -17,7 +17,9 @@ test('a whole game against bots, then its replay', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Replay' })).toBeVisible();
   await expect(page.getByText(/^Best arrangement/)).toHaveCount(3);
   await page.getByLabel('See the game as').selectOption({ label: 'You' });
-  await expect(page.getByText(/Best arrangement|The solver would/)).toHaveCount(1);
+  await expect(page.getByText(/Best arrangement|Fewest points left now|the best discard for points left/)).toHaveCount(
+    1,
+  );
   await page.getByRole('button', { name: 'Step forward' }).click();
   await page.getByRole('button', { name: 'End', exact: true }).click();
   await expect(page.getByRole('heading', { name: /wins?$|share the win/ })).toBeVisible();
@@ -115,6 +117,21 @@ test('seven players under Aunt Janet’s Rules fit a phone', async ({ page }) =>
     return [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight];
   });
   expect(extra).toEqual([0, 0]);
+});
+
+test('a last turn with seven players and 14 cards fits a phone', async ({ page }) => {
+  await openSave(page, positionInRound('aunt_janet', [YOU, ...BOTS], 11, 0, 4));
+  await page.getByRole('button', { name: /^Deck/ }).click();
+  await expect(hand(page)).toHaveCount(14);
+  await page.getByRole('button', { name: 'Suggest melds' }).click();
+  for (const name of [/^Lay down$/, /^Melds on the table/, 'Suggest melds']) {
+    const button = page.getByRole('button', { name });
+    if (name === 'Suggest melds' || (await button.isVisible())) await expect(button).toBeInViewport({ ratio: 1 });
+  }
+  await expect(page.getByRole('button', { name: 'Lay down' })).toBeInViewport({ ratio: 1 });
+  for (const card of await hand(page).all()) await expect(card).toBeInViewport({ ratio: 0.95 });
+  const extra = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  expect(extra).toBeLessThanOrEqual(0);
 });
 
 test('a game survives a reload', async ({ page }) => {

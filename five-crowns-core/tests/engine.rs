@@ -482,7 +482,8 @@ fn simulator_games_can_be_replayed_one_at_a_time() {
         let games = simulator.run().unwrap();
         for (i, stats) in games.iter().enumerate() {
             let history = simulator.play(i).unwrap();
-            assert_eq!(&GameStats::from_history(&history), stats);
+            let seated = GameStats::from_history(&history);
+            assert_eq!(&seated.by_entrant(&simulator.seating(i)), stats);
             for seat in &stats.seats {
                 let draws = seat.deck_draws
                     + seat.previous_pile_draws

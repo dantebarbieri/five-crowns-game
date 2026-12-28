@@ -22,5 +22,5 @@ test('Purist is offered for Aunt Janet’s Rules only', async ({ page }) => {
     .or(page.getByText("Aunt Janet's Rules", { exact: true }))
     .first()
     .click();
-  await expect(page.getByLabel('Seat 1').getByRole('option', { name: 'Purist' })).toHaveCount(1);
+  await expect(page.getByLabel('Bot 1').getByRole('option', { name: 'Purist' })).toHaveCount(1);
 });

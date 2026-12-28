@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cardName, meldName, rankLabel, parseCard, type SortOrder } from '@/lib/cards';
-import { bestLayout, bestTurn, evaluateGroups } from '@/lib/engine';
+import { bestLayout, bestTurn, cardPoints, evaluateGroups } from '@/lib/engine';
 import {
   allCards,
   applyLayout,
@@ -103,7 +103,17 @@ export function PlayerPanel({
 
   const only = selected.size === 1 ? [...selected][0] : null;
   const loose = hand.find((g) => g.id === LOOSE)?.cards ?? [];
-  const discardKey = only ?? (loose.length === 1 ? loose[0].key : null);
+  // With every card grouped, going out needs one group that can spare a card.
+  const spare = (() => {
+    if (!discarding || only || loose.length > 0) return null;
+    const fits = cards.filter(({ key }) => {
+      const { groups } = splitHand(removeCard(hand, key));
+      return evaluateGroups([], groups, wild).melds.every((m) => m !== null);
+    });
+    const worth = (c: { card: CardCode }) => cardPoints(c.card, wild);
+    return fits.length > 0 ? fits.reduce((a, b) => (worth(b) < worth(a) ? b : a)).key : null;
+  })();
+  const discardKey = only ?? (loose.length === 1 ? loose[0].key : spare);
   const discard = cards.find((c) => c.key === discardKey)?.card ?? null;
 
   // What laying down the player's own groups would come to.
@@ -176,7 +186,10 @@ export function PlayerPanel({
         ? 'Last turn: group your melds, then pick a discard.'
         : `Last turn: ${plan?.points ?? 0} points left with these melds.`;
     }
-    if (ready) return 'Every card is in a meld. You can go out.';
+    if (ready && discard && discardKey === spare) {
+      return `Every card is in a meld. Going out discards the ${cardName(discard, wild)}; tap another to change that.`;
+    }
+    if (ready) return 'Every other card is in a meld. You can go out.';
     if (offer) return 'Your hand can go out.';
     return only ? 'Discard it, or keep choosing.' : 'Tap the card you want to discard.';
   })();

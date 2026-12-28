@@ -98,23 +98,29 @@ export class Replay {
   }
 }
 
+/** Statistics over the shares of a batch, however it was split. */
+export const mergedSummary = (tallies: string[]): SimulationSummary => JSON.parse(wasm.merged_summary(tallies));
+
 export class Batch {
   private inner: wasm.SimulationBatch;
 
-  constructor(config: SimulationConfig) {
-    this.inner = new wasm.SimulationBatch(JSON.stringify(config));
+  /** Every `step`th game of the batch, from game `first`. */
+  constructor(config: SimulationConfig, first = 0, step = 1) {
+    this.inner = new wasm.SimulationBatch(JSON.stringify(config), first, step);
   }
 
-  get done(): number {
-    return this.inner.done();
+  get finished(): boolean {
+    return this.inner.finished();
   }
 
-  run(count: number): GameRow[] {
-    return JSON.parse(this.inner.run(count));
+  /** Play the next game. */
+  run(): GameRow {
+    return JSON.parse(this.inner.run());
   }
 
-  summary(): SimulationSummary {
-    return JSON.parse(this.inner.summary());
+  /** Exact sums so far, for `mergedSummary`. */
+  tally(): string {
+    return this.inner.tally();
   }
 
   /** One game of the batch as a save. */

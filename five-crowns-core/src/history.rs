@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::card::Card;
 use crate::meld::Meld;
+use crate::seed::GameSeed;
 
 /// Complete record of a game, including every hidden card. Never send one to a
 /// player while the game is running.
@@ -9,7 +10,7 @@ use crate::meld::Meld;
 pub struct GameHistory {
     pub engine_rev: u32,
     pub rules: String,
-    pub seed: u64,
+    pub seed: GameSeed,
     pub player_names: Vec<String>,
     pub rounds: Vec<RoundHistory>,
     pub totals: Vec<u32>,

@@ -125,6 +125,7 @@ export function GameBoard({ game, settings, onChange, options, ending, coach, le
   const over = !playing;
   const events = roundEvents(view);
   const drawnFrom = view.drawn?.source;
+  const crowded = view.laid.length > 2;
 
   return (
     <div ref={root} className="flex flex-1 flex-col gap-2 bg-felt p-2 sm:gap-4 sm:p-5">
@@ -184,7 +185,7 @@ export function GameBoard({ game, settings, onChange, options, ending, coach, le
           )}
         </div>
       ) : (
-        <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-between gap-2 sm:justify-center sm:gap-5">
+        <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-between gap-2 sm:justify-center sm:gap-3">
           <TableView
             view={view}
             onDraw={
@@ -195,19 +196,21 @@ export function GameBoard({ game, settings, onChange, options, ending, coach, le
             }
             pictureMs={pictureMs}
             roomy={roomy}
+            compact={crowded}
           />
           {view.laid.length > 0 && (
             <>
               <Button variant="secondary" size="sm" className="self-center sm:hidden" onClick={() => setSheet('melds')}>
                 Melds on the table ({view.laid.length})
               </Button>
-              <div className="grid gap-2 max-sm:hidden sm:grid-cols-2">
+              <div className={cn('grid gap-2 max-sm:hidden sm:grid-cols-2', crowded && 'lg:grid-cols-3')}>
                 {view.laid.map((laid) => (
                   <LaidMelds
                     key={laid.player}
                     laid={laid}
                     name={view.player_names[laid.player]}
                     wildRank={view.wild_rank}
+                    compact={crowded}
                   />
                 ))}
               </div>
@@ -226,6 +229,7 @@ export function GameBoard({ game, settings, onChange, options, ending, coach, le
               pictureMs={pictureMs}
               drawnKey={drawnKey}
               coach={coach?.(view)}
+              maxCardWidth={crowded ? 84 : undefined}
             />
           ) : (
             <p className="py-8 text-center text-sm text-felt-foreground">

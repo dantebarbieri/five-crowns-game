@@ -1,8 +1,8 @@
 import { Batch, errorText, loadEngine, ruleSet } from '@/lib/engine';
-import type { GameRow, SimulationConfig, SimulationSummary } from '@/types';
+import type { GameRow, SimulationConfig } from '@/types';
 
 export type WorkerRequest =
-  | { type: 'start'; runs: SimulationConfig[] }
+  | { type: 'start'; runs: SimulationConfig[]; first: number; step: number; listed: number }
   | { type: 'pause' | 'resume' | 'stop' }
   | { type: 'game'; run: number; index: number }
   | { type: 'speed'; rules: string; players: number };
@@ -15,7 +15,7 @@ export interface SpeedRow {
 }
 
 export type WorkerResponse =
-  | { type: 'progress'; summaries: SimulationSummary[]; rows: GameRow[][]; elapsed: number; finished: boolean }
+  | { type: 'progress'; tallies: string[]; rows: GameRow[][]; elapsed: number; finished: boolean }
   | { type: 'game'; text: string }
   | { type: 'speed'; rows: SpeedRow[]; finished: boolean }
   | { type: 'error'; message: string };
@@ -28,8 +28,8 @@ const SLICE_MS = 40;
 const REPORT_MS = 150;
 
 let batches: Batch[] = [];
-let totals: number[] = [];
 let pending: GameRow[][] = [];
+let listed = 0;
 let elapsed = 0;
 let reported = 0;
 let state: 'idle' | 'running' | 'paused' = 'idle';
@@ -37,7 +37,7 @@ let ticket = 0;
 
 function report(finished: boolean) {
   reported = performance.now();
-  post({ type: 'progress', summaries: batches.map((b) => b.summary()), rows: pending, elapsed, finished });
+  post({ type: 'progress', tallies: batches.map((b) => b.tally()), rows: pending, elapsed, finished });
   pending = batches.map(() => []);
 }
 
@@ -46,13 +46,16 @@ function tick(mine: number) {
   try {
     const start = performance.now();
     while (performance.now() - start < SLICE_MS) {
-      const open = batches.map((b, i) => i).filter((i) => batches[i].done < totals[i]);
-      if (open.length === 0) break;
+      if (batches.every((b) => b.finished)) break;
       // Rule sets under comparison advance together.
-      for (const i of open) pending[i].push(...batches[i].run(1));
+      batches.forEach((batch, i) => {
+        if (batch.finished) return;
+        const row = batch.run();
+        if (row.index < listed) pending[i].push(row);
+      });
     }
     elapsed += performance.now() - start;
-    const finished = batches.every((b, i) => b.done >= totals[i]);
+    const finished = batches.every((b) => b.finished);
     if (finished || performance.now() - reported > REPORT_MS) report(finished);
     if (finished) state = 'idle';
     else setTimeout(() => tick(mine), 0);
@@ -68,12 +71,13 @@ function measure(rules: string, players: number) {
   const next = () => {
     const bot = bots[rows.length];
     const batch = new Batch({ rules, strategies: Array(players).fill(bot), num_games: 1_000_000, base_seed: 1 });
-    batch.run(2);
+    batch.run();
+    batch.run();
     const start = performance.now();
     let games = 0;
     let turns = 0;
     while (performance.now() - start < 400) {
-      turns += batch.run(1)[0].turns;
+      turns += batch.run().turns;
       games += 1;
     }
     const ms = performance.now() - start;
@@ -92,9 +96,9 @@ self.onmessage = async ({ data }: MessageEvent<WorkerRequest>) => {
     switch (data.type) {
       case 'start':
         batches.forEach((b) => b.free());
-        batches = data.runs.map((config) => new Batch(config));
-        totals = data.runs.map((config) => config.num_games);
+        batches = data.runs.map((config) => new Batch(config, data.first, data.step));
         pending = batches.map(() => []);
+        listed = data.listed;
         elapsed = 0;
         reported = performance.now();
         state = 'running';

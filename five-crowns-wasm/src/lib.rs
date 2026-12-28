@@ -5,7 +5,8 @@ use five_crowns_core::game::{ENGINE_REV, Game, GameView, Phase, PlayerAction};
 use five_crowns_core::meld::Meld;
 use five_crowns_core::rules::{RULES_IDS, rules_by_id};
 use five_crowns_core::save::{SavedGame, Seat};
-use five_crowns_core::simulator::{GameStats, Simulator, SimulatorConfig, Tally};
+use five_crowns_core::seed::GameSeed;
+use five_crowns_core::simulator::{Simulator, SimulatorConfig, Tally};
 use five_crowns_core::solver::{self, Layout};
 use five_crowns_core::strategies::{strategies_for, strategy_by_name};
 use serde::{Deserialize, Serialize};
@@ -160,7 +161,7 @@ pub fn inspect_save(text: &str) -> Js<String> {
 #[derive(Deserialize)]
 struct NewGame {
     rules: String,
-    seed: u64,
+    seed: GameSeed,
     seats: Vec<Seat>,
 }
 
@@ -385,19 +386,20 @@ struct GameRow {
     turns: u32,
 }
 
-/// A batch of bot games, run a few at a time so the worker stays responsive.
+/// One worker's share of a batch of bot games: every `step`th game from `first`.
 #[wasm_bindgen]
 pub struct SimulationBatch {
     simulator: Simulator,
     tally: Tally,
     num_games: usize,
-    done: usize,
+    next: usize,
+    step: usize,
 }
 
 #[wasm_bindgen]
 impl SimulationBatch {
     #[wasm_bindgen(constructor)]
-    pub fn new(config: &str) -> Js<SimulationBatch> {
+    pub fn new(config: &str, first: usize, step: usize) -> Js<SimulationBatch> {
         let config: SimulatorConfig = parse(config)?;
         let players = config.strategies.len();
         let rules = rules_by_id(&config.rules)?;
@@ -408,40 +410,54 @@ impl SimulationBatch {
             tally: Tally::new(players),
             num_games: config.num_games,
             simulator: Simulator::new(config)?,
-            done: 0,
+            next: first,
+            step: step.max(1),
         })
     }
 
-    pub fn done(&self) -> usize {
-        self.done
+    pub fn finished(&self) -> bool {
+        self.next >= self.num_games
     }
 
-    /// Play up to `count` more games and return one row for each.
-    pub fn run(&mut self, count: usize) -> Js<String> {
-        let until = (self.done + count).min(self.num_games);
-        let mut rows = Vec::with_capacity(until - self.done);
-        while self.done < until {
-            let stats = GameStats::from_history(&self.simulator.play(self.done)?);
-            self.tally.add(&stats);
-            rows.push(GameRow {
-                index: self.done,
-                scores: stats.seats.iter().map(|s| s.score).collect(),
-                turns: stats.round_turns.iter().sum(),
-                winners: stats.winners,
-            });
-            self.done += 1;
+    /// Play the next game and return its row, listing players in config order.
+    pub fn run(&mut self) -> Js<String> {
+        if self.finished() {
+            return Err(JsError::new("this batch is finished"));
         }
-        json(&rows)
+        let stats = self.simulator.stats(self.next)?;
+        self.tally.add(&stats);
+        let row = GameRow {
+            index: self.next,
+            scores: stats.seats.iter().map(|s| s.score).collect(),
+            turns: stats.round_turns.iter().sum(),
+            winners: stats.winners,
+        };
+        self.next += self.step;
+        json(&row)
     }
 
-    pub fn summary(&self) -> Js<String> {
-        json(&self.tally.summary())
+    /// Exact sums so far, for [`merged_summary`].
+    pub fn tally(&self) -> Js<String> {
+        json(&self.tally)
     }
 
     /// A game of this batch as a save, for the replay viewer.
     pub fn game(&self, index: usize) -> Js<String> {
         json(&SavedGame::from_simulation(&self.simulator.play(index)?))
     }
+}
+
+/// Statistics over the shares of a batch, however it was split.
+#[wasm_bindgen]
+pub fn merged_summary(tallies: Vec<String>) -> Js<String> {
+    let mut parts = tallies.iter().map(|text| parse::<Tally>(text));
+    let mut whole = parts
+        .next()
+        .ok_or_else(|| JsError::new("nothing to add up"))??;
+    for part in parts {
+        whole.merge(&part?);
+    }
+    json(&whole.summary())
 }
 
 #[cfg(test)]
@@ -557,13 +573,27 @@ mod tests {
         let config = json!({
             "rules": "standard", "strategies": ["Greedy", "Runner"], "num_games": 5, "base_seed": 1,
         });
-        let mut batch =
-            SimulationBatch::new(&config.to_string()).unwrap_or_else(|_| panic!("no batch"));
-        assert_eq!(read(batch.run(3)).as_array().unwrap().len(), 3);
-        let rest = read(batch.run(10));
-        assert_eq!((rest.as_array().unwrap().len(), batch.done()), (2, 5));
-        let info = read(inspect_save(&batch.game(4).unwrap_or_default()));
-        assert_eq!(info["totals"], rest[1]["scores"]);
-        assert_eq!(read(batch.summary())["num_games"], 5);
+        let mut batches = [0, 1].map(|first| {
+            SimulationBatch::new(&config.to_string(), first, 2)
+                .unwrap_or_else(|_| panic!("no batch"))
+        });
+        let mut rows = Vec::new();
+        for batch in &mut batches {
+            while !batch.finished() {
+                rows.push(read(batch.run()));
+            }
+        }
+        rows.sort_by_key(|row| row["index"].as_u64());
+        assert_eq!(rows.len(), 5);
+        let info = read(inspect_save(&batches[0].game(4).unwrap_or_default()));
+        let mut scores = [info["totals"].clone(), rows[4]["scores"].clone()];
+        scores.iter_mut().for_each(|s| {
+            s.as_array_mut()
+                .unwrap()
+                .sort_by_key(|v| v.as_u64().unwrap())
+        });
+        assert_eq!(scores[0], scores[1]);
+        let tallies = batches.iter().map(|b| b.tally().unwrap_or_default());
+        assert_eq!(read(merged_summary(tallies.collect()))["num_games"], 5);
     }
 }

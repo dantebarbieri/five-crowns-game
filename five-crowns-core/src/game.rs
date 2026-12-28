@@ -2,8 +2,8 @@
 //! rooms.
 
 use chacha20::ChaCha12Rng;
+use rand::RngExt;
 use rand::prelude::SliceRandom;
-use rand::{RngExt, SeedableRng};
 use serde::{Deserialize, Serialize};
 
 use crate::card::Card;
@@ -11,25 +11,13 @@ use crate::error::{GameError, Result};
 use crate::history::{DrawRecord, GameHistory, PlayerResult, RoundHistory, TurnRecord};
 use crate::meld::Meld;
 use crate::rules::{Rules, rules_by_id};
+use crate::seed::GameSeed;
 use crate::solver::deadwood_after_discard;
 use crate::strategy::{DrawSource, Drawn, LaidHand, PublicTurn, Strategy, StrategyView};
 
 /// Revision of the engine's observable behavior. Bump it whenever an old action
 /// log would replay to a different state.
 pub const ENGINE_REV: u32 = 1;
-
-/// Seed for one bot decision, separate from the stream that shuffles, so bots
-/// never disturb the cards and a resumed game continues identically.
-pub fn strategy_seed(game_seed: u64, action_index: u64, seat: usize) -> u64 {
-    fn mix(mut z: u64) -> u64 {
-        z = z.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        z ^ (z >> 31)
-    }
-    let tag = u64::from_le_bytes(*b"strategy");
-    mix(mix(mix(game_seed ^ tag) ^ action_index) ^ seat as u64)
-}
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -89,7 +77,7 @@ struct Round {
 pub struct GameSnapshot {
     pub engine_rev: u32,
     pub rules: String,
-    pub seed: u64,
+    pub seed: GameSeed,
     pub action_count: u64,
     pub phase: Phase,
     pub current_player: usize,
@@ -153,9 +141,9 @@ pub struct DrawnView {
 
 pub struct Game {
     rules: Box<dyn Rules>,
-    /// Shuffles only. Bot decisions use [`strategy_seed`].
+    /// Shuffles only. Bot decisions use [`GameSeed::decision`].
     rng: ChaCha12Rng,
-    seed: u64,
+    seed: GameSeed,
     player_names: Vec<String>,
     action_count: u64,
     phase: Phase,
@@ -166,7 +154,11 @@ pub struct Game {
 }
 
 impl Game {
-    pub fn new(rules: Box<dyn Rules>, player_names: Vec<String>, seed: u64) -> Result<Self> {
+    pub fn new(
+        rules: Box<dyn Rules>,
+        player_names: Vec<String>,
+        seed: impl Into<GameSeed>,
+    ) -> Result<Self> {
         let players = player_names.len();
         if !(rules.min_players()..=rules.max_players()).contains(&players) {
             return Err(GameError::PlayerCount {
@@ -175,7 +167,8 @@ impl Game {
                 max: rules.max_players(),
             });
         }
-        let mut rng = ChaCha12Rng::seed_from_u64(seed);
+        let seed = seed.into();
+        let mut rng = seed.shuffler();
         let dealer = rng.random_range(0..players);
         let round = deal(rules.as_ref(), &mut rng, players, 0, dealer)?;
         Ok(Game {
@@ -196,7 +189,7 @@ impl Game {
     pub fn replay(
         rules: Box<dyn Rules>,
         player_names: Vec<String>,
-        seed: u64,
+        seed: impl Into<GameSeed>,
         actions: impl IntoIterator<Item = PlayerAction>,
     ) -> Result<Self> {
         let mut game = Self::new(rules, player_names, seed)?;
@@ -214,7 +207,7 @@ impl Game {
         self.rules.as_ref()
     }
 
-    pub fn seed(&self) -> u64 {
+    pub fn seed(&self) -> GameSeed {
         self.seed
     }
 
@@ -525,8 +518,7 @@ impl Game {
                 _ => Err(GameError::GameOver),
             };
         };
-        let seed = strategy_seed(self.seed, self.action_count, player);
-        let mut rng = ChaCha12Rng::seed_from_u64(seed);
+        let mut rng = self.seed.decision(self.action_count, player);
         self.with_strategy_view(player, |view| {
             if self.phase == Phase::Draw {
                 return Ok(match strategy.choose_draw(view, &mut rng) {
@@ -783,6 +775,7 @@ mod tests {
     use super::*;
     use crate::rules::RULES_IDS;
     use crate::strategies::strategies_for;
+    use rand::SeedableRng;
 
     /// Reshuffle everything `viewer` cannot see: the deck and the cards others
     /// are not known to hold.

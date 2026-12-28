@@ -45,9 +45,10 @@ export const YOU: TestSeat = { name: 'You', strategy: null };
 
 /**
  * A save in which seat 0 is about to draw in the given round, played there by the
- * engine itself, so tests of a position never depend on luck.
+ * engine itself, so tests of a position never depend on luck. With `laid`, seat 0
+ * is on its last turn and at least that many hands are down.
  */
-export function positionInRound(rules: string, seats: TestSeat[], round: number, minTurns = 0): string {
+export function positionInRound(rules: string, seats: TestSeat[], round: number, minTurns = 0, laid = -1): string {
   initSync({ module: readFileSync(new URL('../pkg/five_crowns_wasm_bg.wasm', import.meta.url)) });
   for (let seed = 1; ; seed += 1) {
     const game = new LocalGame(JSON.stringify({ rules, seats, seed }));
@@ -60,7 +61,8 @@ export function positionInRound(rules: string, seats: TestSeat[], round: number,
         continue;
       }
       if (view.phase === 'draw') {
-        if (view.round + 1 === round && !view.final_turn && view.turns.length >= minTurns) return game.save();
+        const fits = laid < 0 ? !view.final_turn : view.final_turn && view.laid.length >= laid;
+        if (view.round + 1 === round && fits && view.turns.length >= minTurns) return game.save();
         game.act('{"type":"draw_from_deck"}');
         continue;
       }

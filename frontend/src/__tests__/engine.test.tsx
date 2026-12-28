@@ -3,7 +3,18 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { GameBoard } from '@/components/game/game-board';
 import lessons from '@/fixtures/lessons.json';
-import { Batch, bestLayout, evaluateGroups, inspectSave, loadEngine, LocalGame, Replay, ruleSet } from '@/lib/engine';
+import {
+  Batch,
+  bestTurn,
+  mergedSummary,
+  bestLayout,
+  evaluateGroups,
+  inspectSave,
+  loadEngine,
+  LocalGame,
+  Replay,
+  ruleSet,
+} from '@/lib/engine';
 import { allCards, applyLayout, handFromCards, labelGroups, splitHand, updateHand } from '@/lib/hand';
 import { deleteGame, listGames, storeGame } from '@/lib/saves';
 import { describeEvent, eventsSinceMyTurn, roundEvents, seatOrder } from '@/lib/table';
@@ -102,12 +113,51 @@ test('an old save is recognized', () => {
 
 test('one player’s replay leaves out the other hands', () => {
   const batch = new Batch({ rules: 'standard', strategies: ['Greedy', 'Booker'], num_games: 1, base_seed: 2 });
-  batch.run(1);
+  batch.run();
   const replay = new Replay(batch.game(0));
   expect(replay.frame(5, null).analysis).toHaveLength(2);
   const own = replay.frame(5, 1);
   expect(own.analysis.map((a) => a.player)).toEqual([1]);
   expect(own.view.hand).toEqual(own.analysis[0].hand);
+});
+
+test('hints off leaves a way to go out once every card is grouped', async () => {
+  const user = userEvent.setup();
+  const game = LocalGame.load(JSON.stringify(lessons.go_out));
+  game.act({ type: 'draw_from_deck' });
+  const { hand, wild_rank } = game.view(0);
+  const { layout } = bestTurn(hand!, wild_rank)!;
+  const label = (melds: string[][]) =>
+    [...document.querySelectorAll('.hand-card')].filter((el) =>
+      melds.flat().includes(el.getAttribute('data-key')!.split('#')[0]),
+    );
+  render(<GameBoard game={game} settings={{ speed: 'instant', hints: false }} />);
+  expect(screen.queryByRole('button', { name: 'Go out' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Suggest melds' })).toBeNull();
+  for (const meld of layout.melds) {
+    const cards = label([meld.cards]).slice(0, meld.cards.length);
+    for (const card of cards) await user.click(card);
+    await user.click(screen.getByRole('button', { name: 'Group' }));
+  }
+  await user.click(screen.getByRole('button', { name: 'Go out' }));
+  expect(game.view(0).went_out).toBe(0);
+  expect(game.view(0).laid[0]).toMatchObject({ player: 0, leftover_count: 0 });
+});
+
+test('a batch adds up the same however it is split', () => {
+  const config = { rules: 'standard', strategies: ['Greedy', 'Dumper', 'Greedy'], num_games: 9, base_seed: 2 };
+  const [one, two, three] = [1, 2, 4].map((step) =>
+    mergedSummary(
+      Array.from({ length: step }, (_, first) => {
+        const batch = new Batch(config, first, step);
+        while (!batch.finished) batch.run();
+        return batch.tally();
+      }),
+    ),
+  );
+  expect(two).toEqual(one);
+  expect(three).toEqual(one);
+  expect(one.num_games).toBe(9);
 });
 
 test('lessons still fit this engine', () => {

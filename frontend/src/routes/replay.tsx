@@ -31,21 +31,24 @@ function Verdict({ view, item }: { view: GameView; item: HandAnalysis }) {
     );
   }
   const { chosen } = item;
-  const same = chosen && chosen.points === item.layout.points;
+  if (chosen?.discard === item.discard) {
+    return (
+      <p>
+        {name} discarded <CardChip card={item.discard} wildRank={wild} />, the best discard for points left:{' '}
+        {points(chosen.points)}.
+      </p>
+    );
+  }
   return (
     <p>
-      The solver would discard <CardChip card={item.discard} wildRank={wild} /> and be left with{' '}
+      Fewest points left now: discard <CardChip card={item.discard} wildRank={wild} /> to leave{' '}
       {points(item.layout.points)}.{' '}
-      {chosen &&
-        (same ? (
-          <>
-            {name} did as well with <CardChip card={chosen.discard} wildRank={wild} />.
-          </>
-        ) : (
-          <>
-            {name} discarded <CardChip card={chosen.discard} wildRank={wild} />, which leaves {points(chosen.points)}.
-          </>
-        ))}
+      {chosen && (
+        <>
+          {name} discarded <CardChip card={chosen.discard} wildRank={wild} />, which{' '}
+          {chosen.points === item.layout.points ? 'leaves the same' : `leaves ${points(chosen.points)}`}.
+        </>
+      )}
     </p>
   );
 }
@@ -279,8 +282,8 @@ export default function ReplayRoute() {
       {!text && (
         <div className="space-y-4">
           <p className="max-w-prose text-muted-foreground">
-            Step through a finished game from one player’s side or with every hand open, and see what the solver would
-            have done.
+            Step through a finished game from one player’s side or with every hand open. The solver shows which discard
+            leaves the fewest points at that moment, which is not always the best play for the round.
           </p>
           <ul className="space-y-2">
             {finished.map((g) => (

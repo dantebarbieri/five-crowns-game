@@ -9,6 +9,7 @@ const only = process.argv[3] ?? '';
 mkdirSync(out, { recursive: true });
 const janet = positionInRound('aunt_janet', [YOU, ...BOTS], 11, 7);
 const janetFour = positionInRound('aunt_janet', [YOU, ...BOTS.slice(0, 3)], 6, 5);
+const janetLast = positionInRound('aunt_janet', [YOU, ...BOTS], 11, 0, 4);
 const standard = positionInRound('standard', [YOU, ...BOTS.slice(0, 3)], 8, 5);
 const lessons = JSON.parse(readFileSync(new URL('../src/fixtures/lessons.json', import.meta.url), 'utf8'));
 const people = ['Ann', 'Ben'].map((name) => ({ name, strategy: null }));
@@ -25,6 +26,15 @@ const SCENES = {
     await openSave(page, janet);
     await draw(page);
     await page.getByRole('button', { name: 'Suggest melds' }).click();
+  },
+  'janet7-last': async (page) => {
+    await openSave(page, janetLast);
+    await draw(page);
+    await page.getByRole('button', { name: 'Suggest melds' }).click();
+  },
+  'janet7-last-loose': async (page) => {
+    await openSave(page, janetLast);
+    await draw(page);
   },
   'janet4-discard': async (page) => {
     await openSave(page, janetFour);

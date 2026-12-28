@@ -163,7 +163,17 @@ export function MeldCards({ cards, wildRank, width = 46 }: { cards: CardCode[]; 
   );
 }
 
-export function LaidMelds({ laid, name, wildRank }: { laid: LaidHand; name: string; wildRank: number }) {
+export function LaidMelds({
+  laid,
+  name,
+  wildRank,
+  compact,
+}: {
+  laid: LaidHand;
+  name: string;
+  wildRank: number;
+  compact?: boolean;
+}) {
   return (
     <section aria-label={`${possessive(name)} melds`} className="rounded-lg bg-black/15 p-2 text-felt-foreground">
       <h4 className="mb-2 text-sm font-semibold">
@@ -172,11 +182,13 @@ export function LaidMelds({ laid, name, wildRank }: { laid: LaidHand; name: stri
           {laid.leftover_count === 0 ? ': laid down everything' : `: ${laid.leftover_count} left over`}
         </span>
       </h4>
-      <div className="flex flex-wrap gap-x-4 gap-y-3">
+      <div className={cn('flex flex-wrap gap-y-3', compact ? 'gap-x-2' : 'gap-x-4')}>
         {laid.melds.map((meld, m) => (
           <figure key={m}>
-            <MeldCards cards={meld.cards} wildRank={wildRank} />
-            <figcaption className="font-display mt-1 text-sm text-felt-muted">{meldName(meld)}</figcaption>
+            <MeldCards cards={meld.cards} wildRank={wildRank} width={compact ? 32 : undefined} />
+            <figcaption className={cn('font-display mt-1 text-sm text-felt-muted', compact && 'sr-only')}>
+              {meldName(meld)}
+            </figcaption>
           </figure>
         ))}
       </div>
@@ -251,7 +263,9 @@ function SeatBox({
         )}
         <p className="font-display text-sm leading-4 whitespace-nowrap text-felt-muted">
           {laid ? (
-            <span className="font-bold text-[#f7d98b]">{view.went_out === player ? 'Went out' : 'Laid down'}</span>
+            <span className="font-bold text-[#f7d98b]">
+              {view.went_out === player ? 'Went out' : cardWidth < 52 ? 'Down' : 'Laid down'}
+            </span>
           ) : (
             <>
               <span className="max-sm:sr-only">{view.hand_sizes[player]} cards, </span>
@@ -312,6 +326,7 @@ export function TableView({
   onDraw,
   pictureMs,
   roomy,
+  compact,
   aside,
 }: {
   view: GameView;
@@ -320,6 +335,8 @@ export function TableView({
   pictureMs?: number;
   /** There is height to spare for larger cards. */
   roomy?: boolean;
+  /** Other things need the height on a large screen. */
+  compact?: boolean;
   aside?: ReactNode;
 }) {
   const [ref, measured] = useWidth();
@@ -329,8 +346,8 @@ export function TableView({
   const shared = isShared(view);
   const wide = width >= 640;
   const room = (width - (order.length - 1) * 14) / order.length - 8;
-  const seatCard = Math.max(34, Math.min(wide ? 84 : roomy ? 64 : 50, room));
-  const pileCard = wide ? 96 : roomy ? 70 : 56;
+  const seatCard = Math.max(34, Math.min(wide ? (compact ? 56 : 84) : roomy ? 64 : 50, room));
+  const pileCard = wide ? (compact ? 76 : 96) : roomy ? 70 : 56;
   const pile = shared ? 0 : me;
   const myTurn = me !== null && isPlaying(view) && view.current_player === me;
   const last = view.turns.at(-1);

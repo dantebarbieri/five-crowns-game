@@ -6,18 +6,14 @@ import { Choice, Input, NativeSelect } from '@/components/ui/field';
 import { randomSeed, ruleSet, ruleSets } from '@/lib/engine';
 import { setReplay } from '@/lib/saves';
 import { cn } from '@/lib/utils';
-import type { Estimate, GameRow, SimulationConfig, SimulationSummary, StrategyInfo } from '@/types';
-import type { SpeedRow, WorkerRequest, WorkerResponse } from '@/worker';
+import { LISTED, Simulation, type Progress } from '@/lib/simulation';
+import type { Estimate, SimulationConfig, SimulationSummary, StrategyInfo } from '@/types';
+import type { SpeedRow } from '@/worker';
 
 const COMPARE = 'compare';
-/** Rows kept for the game list. Statistics always cover every game. */
-const LISTED = 200;
 
-interface Results {
+interface Results extends Progress {
   runs: SimulationConfig[];
-  summaries: SimulationSummary[];
-  rows: GameRow[][];
-  elapsed: number;
 }
 
 type Status = 'idle' | 'running' | 'paused' | 'done';
@@ -116,7 +112,7 @@ function SeatTable({ run, summary }: { run: SimulationConfig; summary: Simulatio
         <thead>
           <tr className="border-b text-right">
             <th scope="col" className="py-2 text-left font-medium">
-              Seat
+              Bot
             </th>
             <th scope="col" className="px-2 font-medium">
               Wins, %
@@ -246,7 +242,7 @@ export default function SimulatorRoute() {
   const [speeds, setSpeeds] = useState<SpeedRow[]>([]);
   const [timing, setTiming] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const worker = useRef<Worker | null>(null);
+  const simulation = useRef<Simulation | null>(null);
 
   // A bot is offered only if it plays every rule set in the run.
   const chosen = rules === COMPARE ? ruleSets().map((r) => r.id) : [rules];
@@ -257,51 +253,41 @@ export default function SimulatorRoute() {
   const lineup = bots.map((b) => (roster.some((s) => s.name === b) ? b : 'Actuary'));
 
   useEffect(() => {
-    const w = new Worker(new URL('../worker.ts', import.meta.url), { type: 'module' });
-    w.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
-      if (data.type === 'progress') {
-        setResults(
-          (now) =>
-            now && {
-              ...now,
-              summaries: data.summaries,
-              elapsed: data.elapsed,
-              rows: now.rows.map((rows, i) =>
-                rows.length < LISTED ? [...rows, ...data.rows[i]].slice(0, LISTED) : rows,
-              ),
-            },
-        );
-        if (data.finished) setStatus('done');
-      } else if (data.type === 'game') {
-        setReplay(data.text);
-        navigate('/replay');
-      } else if (data.type === 'speed') {
-        setSpeeds([...data.rows]);
-        if (data.finished) setTiming(false);
-      } else {
-        setProblem(data.message);
-        setStatus('done');
-        setTiming(false);
-      }
-    };
-    w.onerror = () => {
-      setProblem('The simulator stopped unexpectedly. Reload the page to start again.');
+    const stop = () => {
       setStatus('done');
+      setTiming(false);
     };
-    worker.current = w;
-    return () => w.terminate();
+    const running = new Simulation({
+      onProgress: (progress) => {
+        setResults((now) => now && { ...now, ...progress });
+        if (progress.finished) setStatus('done');
+      },
+      onGame: (text) => {
+        setReplay(text);
+        navigate('/replay');
+      },
+      onSpeed: (rows, finished) => {
+        setSpeeds([...rows]);
+        if (finished) setTiming(false);
+      },
+      onError: (message) => {
+        setProblem(message);
+        stop();
+      },
+    });
+    simulation.current = running;
+    return () => running.close();
   }, [navigate]);
 
-  const send = (message: WorkerRequest) => worker.current?.postMessage(message);
   const count = Math.round(Number(games));
   const valid = count >= 1 && count <= 200_000 && /^\d{1,15}$/.test(seed);
 
   const start = () => {
     const runs = chosen.map((id) => ({ rules: id, strategies: lineup, num_games: count, base_seed: Number(seed) }));
     setProblem(null);
-    setResults({ runs, summaries: [], rows: runs.map(() => []), elapsed: 0 });
+    setResults({ runs, summaries: [], rows: runs.map(() => []), elapsed: 0, finished: false });
     setStatus('running');
-    send({ type: 'start', runs });
+    simulation.current?.start(runs);
   };
   const busy = status === 'running' || status === 'paused';
   const done = results?.summaries.reduce((n, s) => n + s.num_games, 0) ?? 0;
@@ -338,12 +324,12 @@ export default function SimulatorRoute() {
           </p>
         )}
         <fieldset disabled={busy}>
-          <legend className="mb-1.5 text-sm font-medium">Bots, in turn order</legend>
+          <legend className="mb-1.5 text-sm font-medium">Bots</legend>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {lineup.map((bot, i) => (
               <div key={i} className="flex gap-1">
                 <NativeSelect
-                  aria-label={`Seat ${i + 1}`}
+                  aria-label={`Bot ${i + 1}`}
                   value={bot}
                   onChange={(e) => setBots(lineup.map((b, at) => (at === i ? e.target.value : b)))}
                 >
@@ -355,7 +341,7 @@ export default function SimulatorRoute() {
                   <Button
                     variant="ghost"
                     size="icon-lg"
-                    aria-label={`Remove seat ${i + 1}`}
+                    aria-label={`Remove bot ${i + 1}`}
                     onClick={() => setBots(lineup.filter((_, at) => at !== i))}
                   >
                     <Minus />
@@ -407,14 +393,14 @@ export default function SimulatorRoute() {
               <Button
                 size="lg"
                 onClick={() => {
-                  send({ type: status === 'paused' ? 'resume' : 'pause' });
+                  simulation.current?.control(status === 'paused' ? 'resume' : 'pause');
                   setStatus(status === 'paused' ? 'running' : 'paused');
                 }}
               >
                 {status === 'paused' ? <Play aria-hidden /> : <Pause aria-hidden />}{' '}
                 {status === 'paused' ? 'Resume' : 'Pause'}
               </Button>
-              <Button size="lg" variant="outline" onClick={() => send({ type: 'stop' })}>
+              <Button size="lg" variant="outline" onClick={() => simulation.current?.control('stop')}>
                 <Square aria-hidden /> Stop
               </Button>
             </>
@@ -453,10 +439,10 @@ export default function SimulatorRoute() {
             results.runs.map((run, i) => <SeatTable key={run.rules} run={run} summary={results.summaries[i]} />)}
           {ready && (
             <p className="text-sm text-muted-foreground">
-              A random seat deals first, but who sits after whom stays fixed, and that affects results a little.
+              Every game seats the bots in a new random order, so nobody always plays after the same bot.
             </p>
           )}
-          {ready && <GameList results={results} onWatch={(run, index) => send({ type: 'game', run, index })} />}
+          {ready && <GameList results={results} onWatch={(run, index) => simulation.current?.game(run, index)} />}
         </section>
       )}
 
@@ -471,7 +457,7 @@ export default function SimulatorRoute() {
             onClick={() => {
               setSpeeds([]);
               setTiming(true);
-              send({ type: 'speed', rules: chosen.at(-1)!, players: 4 });
+              simulation.current?.measure(chosen.at(-1)!, 4);
             }}
           >
             {timing ? 'Measuring…' : 'Measure their speed here'}

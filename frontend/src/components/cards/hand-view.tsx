@@ -130,8 +130,8 @@ export function HandView({
           <div
             key={`${b.groupId}-${b.y}`}
             aria-hidden
-            className="font-display absolute flex h-[18px] items-center overflow-hidden rounded-t-md bg-black/35 px-1.5 text-[13px] leading-none font-medium whitespace-nowrap text-felt-foreground"
-            style={{ left: b.x, top: b.y, width: b.width }}
+            className="font-display absolute flex h-[18px] items-center overflow-hidden rounded-t-md bg-felt-edge px-1.5 text-[13px] leading-none font-medium whitespace-nowrap text-felt-foreground"
+            style={{ left: b.x, top: b.y, width: b.width, zIndex: b.z }}
           >
             {b.label}
           </div>
@@ -191,7 +191,7 @@ export function HandView({
               {place.key === drawnKey && (
                 <span
                   aria-hidden
-                  className="font-display absolute -top-3 left-0 rounded bg-[#9fd8ff] px-1 text-xs leading-4 font-bold text-[#06263d]"
+                  className="font-display absolute top-[49%] left-px rounded-r bg-[#9fd8ff] px-1 text-xs leading-4 font-bold text-[#06263d]"
                 >
                   NEW
                 </span>

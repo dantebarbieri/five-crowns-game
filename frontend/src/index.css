@@ -117,7 +117,7 @@
 
 .playing-card[data-state~="target"] {
   outline: 3px dashed #f7d98b;
-  outline-offset: 3px;
+  outline-offset: 2px;
 }
 
 .playing-card[data-state~="disabled"] {
@@ -127,7 +127,8 @@
 .card-slot {
   aspect-ratio: 5 / 7;
   border-radius: 7% / 5%;
-  border: 2px dashed currentColor;
+  background: rgb(0 0 0 / 0.16);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14);
 }
 
 /* Two-sided card for flips. */

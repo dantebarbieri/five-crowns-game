@@ -90,21 +90,21 @@ function HandTools({
   };
   return (
     <div className="mt-3 flex flex-wrap gap-2">
-      <Button size="lg" variant="secondary" onClick={() => apply(sortLoose(hand, 'rank', wildRank))}>
+      <Button size="lg" variant="secondary" className="px-3 sm:px-5" onClick={() => apply(sortLoose(hand, 'rank', wildRank))}>
         Sort by rank
       </Button>
-      <Button size="lg" variant="secondary" onClick={() => apply(sortLoose(hand, 'suit', wildRank))}>
+      <Button size="lg" variant="secondary" className="px-3 sm:px-5" onClick={() => apply(sortLoose(hand, 'suit', wildRank))}>
         Sort by suit
       </Button>
       {best && (
-        <Button size="lg" variant="secondary" onClick={() => apply(applyLayout(hand, best))}>
+        <Button size="lg" variant="secondary" className="px-3 sm:px-5" onClick={() => apply(applyLayout(hand, best))}>
           Suggest melds
         </Button>
       )}
-      <Button size="lg" variant="secondary" disabled={selected.size < 3} onClick={() => apply(groupCards(hand, selected))}>
+      <Button size="lg" variant="secondary" className="px-3 sm:px-5" disabled={selected.size < 3} onClick={() => apply(groupCards(hand, selected))}>
         Group selected
       </Button>
-      <Button size="lg" variant="secondary" disabled={selected.size === 0} onClick={() => apply(ungroupCards(hand, selected))}>
+      <Button size="lg" variant="secondary" className="px-3 sm:px-5" disabled={selected.size === 0} onClick={() => apply(ungroupCards(hand, selected))}>
         Ungroup
       </Button>
     </div>
@@ -170,7 +170,7 @@ function TableDemo({ view, best }: { view: GameView; best?: Layout }) {
       <p className="mt-3 min-h-6 text-center text-sm text-felt-foreground" aria-live="polite">
         {message ||
           (view.phase === 'draw'
-            ? 'Your turn. Draw from the deck or any pile with a dashed outline.'
+            ? `Your turn. Draw from the deck or ${view.pile_owners[0] === null ? 'take the top discard' : 'any outlined pile'}.`
             : view.final_turn
               ? 'Your last turn. Lay down what you can, then discard.'
               : 'Choose a card to discard.')}

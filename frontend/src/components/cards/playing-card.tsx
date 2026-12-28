@@ -24,7 +24,7 @@ const PIPS: Record<number, [number, number][]> = {
   ],
 };
 
-const CROWN = 'M-8 5-10-5.500l5.500 4L0-8.500l4.500 7L10-5.500 8 5Z';
+const CROWN = 'M-8 5-10-5.5l5.5 4L0-8.5l4.5 7L10-5.5 8 5Z';
 
 /** Rank, suit and a crown on wilds. All of it fits the strip left visible in a fan. */
 function Corner({ rank, suit, wild }: { rank: number; suit: Suit; wild: boolean }) {
@@ -43,8 +43,8 @@ function Corner({ rank, suit, wild }: { rank: number; suit: Suit; wild: boolean 
       >
         {rankLabel(rank)}
       </text>
-      <SuitMark suit={suit} x={14} y={42.5} size={18} />
-      {wild && <path d={CROWN} fill={WILD_INK} transform="translate(14 60) scale(0.82)" />}
+      <SuitMark suit={suit} x={14} y={43.5} size={18} />
+      {wild && <path d={CROWN} fill={WILD_INK} transform="translate(14 61) scale(0.82)" />}
     </g>
   );
 }
@@ -61,7 +61,7 @@ function JokerCorner() {
         fill={WILD_INK}
       >
         {[...'JOKER'].map((letter, i) => (
-          <text key={i} x="13" y={35 + i * 14.500}>
+          <text key={i} x="13" y={35 + i * 14.5}>
             {letter}
           </text>
         ))}
@@ -86,11 +86,11 @@ function WildPaper() {
       <rect width="100" height="140" rx="7" fill={FOIL} />
       {SUITS.map((suit, i) => (
         <g key={suit} fill={PALETTES[suit].main}>
-          <rect x={6 + i * 17.6} y="1.300" width="17.600" height="2.800" />
-          <rect x={6 + (4 - i) * 17.6} y="135.900" width="17.600" height="2.800" />
+          <rect x={6 + i * 17.6} y="1.3" width="17.6" height="2.8" />
+          <rect x={6 + (4 - i) * 17.6} y="135.9" width="17.6" height="2.8" />
         </g>
       ))}
-      <rect x="0.700" y="0.700" width="98.600" height="138.600" rx="6.500" fill="none" stroke="#c98a12" strokeWidth="1.400" />
+      <rect x="0.7" y="0.7" width="98.6" height="138.6" rx="6.5" fill="none" stroke="#c98a12" strokeWidth="1.4" />
     </g>
   );
 }
@@ -115,7 +115,7 @@ function FaceArt({ code, wild, simple, id }: { code: CardCode; wild: boolean; si
       ) : (
         <>
           <rect width="100" height="140" rx="7" fill={PAPER} />
-          <rect x="0.500" y="0.500" width="99" height="139" rx="6.600" fill="none" stroke="#c9c3b2" />
+          <rect x="0.5" y="0.5" width="99" height="139" rx="6.6" fill="none" stroke="#c9c3b2" />
         </>
       )}
       {court && !simple && <CourtArt rank={rank as 11 | 12 | 13} suit={suit} id={id} />}
@@ -132,15 +132,15 @@ function FaceArt({ code, wild, simple, id }: { code: CardCode; wild: boolean; si
       )}
       {wild && !simple && (
         <g>
-          <path d="M22 61h56l-4.500 9 4.500 9H22l4.500-9Z" fill="#7a4300" />
-          <path d="M22 61h56l-4.500 9 4.500 9H22l4.500-9Z" fill="none" stroke="#fff3cf" strokeWidth="1" />
+          <path d="M22 61h56l-4.5 9 4.5 9H22l4.5-9Z" fill="#7a4300" />
+          <path d="M22 61h56l-4.5 9 4.5 9H22l4.5-9Z" fill="none" stroke="#fff3cf" strokeWidth="1" />
           <text
-            x="50.800"
-            y="75.300"
+            x="50.8"
+            y="75.3"
             textAnchor="middle"
             fontFamily="'Barlow Condensed', 'Arial Narrow', sans-serif"
             fontWeight="700"
-            fontSize="15.500"
+            fontSize="15.5"
             letterSpacing="2"
             fill="#fff3cf"
           >
@@ -208,9 +208,9 @@ export const PlayingCard = memo(function PlayingCard({
         <svg
           viewBox="0 0 16 16"
           aria-hidden
-          className="absolute -top-2 -right-1.5 !h-5 !w-5 rounded-full bg-[#f0bd4e] shadow"
+          className="absolute -top-2.5 left-[34%] !h-5 !w-5 rounded-full bg-[#f0bd4e] shadow"
         >
-          <path d="M4 8.300 7 11.200 12.200 5.200" fill="none" stroke="#3a2500" strokeWidth="2.200" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M4 8.3 7 11.2 12.2 5.2" fill="none" stroke="#3a2500" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       )}
     </div>

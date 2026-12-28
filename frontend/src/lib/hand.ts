@@ -130,6 +130,8 @@ export interface Bracket {
   x: number;
   y: number;
   width: number;
+  /** Stacks above the row before, under this row's cards. */
+  z: number;
 }
 
 export interface HandLayout {
@@ -229,7 +231,7 @@ export function layoutHand(hand: Hand, width: number, maxCardWidth = 96): HandLa
         last.width = x + visible - last.x;
       } else {
         const label = hand.find((g) => g.id === card.groupId)?.label ?? null;
-        brackets.push({ groupId: card.groupId, label, x, y: y - LABEL_HEIGHT, width: visible });
+        brackets.push({ groupId: card.groupId, label, x, y: y - LABEL_HEIGHT, width: visible, z: cards.length - 1 });
       }
     });
   });

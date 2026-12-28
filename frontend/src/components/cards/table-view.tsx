@@ -35,9 +35,11 @@ export function Pile({
       <div
         role="img"
         aria-label={`${label}, empty`}
-        className="card-slot text-felt-muted/60"
+        className="card-slot font-display grid shrink-0 place-items-center text-sm text-felt-muted"
         style={{ width }}
-      />
+      >
+        Empty
+      </div>
     );
   }
   return (
@@ -100,7 +102,7 @@ function Seat({
   return (
     <div
       className={cn(
-        'flex min-w-0 items-center gap-2 rounded-lg bg-black/15 p-1.5',
+        'flex min-w-0 items-center gap-3 rounded-lg bg-black/15 p-2.5',
         active && 'ring-2 ring-[#f0bd4e]',
       )}
     >

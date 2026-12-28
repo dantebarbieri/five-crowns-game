@@ -1,0 +1,7 @@
+[workspace]
+members = ["five-crowns-core"]
+resolver = "3"
+
+[profile.release]
+opt-level = 3
+lto = true

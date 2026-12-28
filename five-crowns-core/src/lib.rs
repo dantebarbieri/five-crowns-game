@@ -6,6 +6,7 @@ pub mod game;
 pub mod history;
 pub mod meld;
 pub mod rules;
+pub mod save;
 pub mod simulator;
 pub mod solver;
 pub mod strategies;

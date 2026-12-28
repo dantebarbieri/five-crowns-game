@@ -166,7 +166,34 @@ fn table(results: &[(Vec<String>, GameStats)]) {
             format!("{:.1}", sum as f64 / results.len() as f64 / players)
         })
         .collect();
-    println!("laps by round (3s to kings): {}\n", by_round.join(" "));
+    println!("laps by round (3s to kings): {}", by_round.join(" "));
+    let out_by_round: Vec<String> = (0..11)
+        .map(|r| {
+            let laps: Vec<f64> = results
+                .iter()
+                .filter_map(|(_, g)| g.round_out_turns[r])
+                .map(|t| t as f64 / players)
+                .collect();
+            format!("{:.2}", mean_ci(&laps).0)
+        })
+        .collect();
+    println!("laps until someone goes out: {}", out_by_round.join(" "));
+    let (mut all, mut others) = (Vec::new(), Vec::new());
+    let mut points_by_round = [0.0; 11];
+    for (_, game) in results {
+        let sum: u32 = game.round_points.iter().flatten().sum();
+        all.push(sum as f64 / 11.0 / players);
+        others.push(sum as f64 / 11.0 / (players - 1.0));
+        for (total, points) in points_by_round.iter_mut().zip(&game.round_points) {
+            *total += points.iter().sum::<u32>() as f64 / players / results.len() as f64;
+        }
+    }
+    let ((all, all_ci), (others, others_ci)) = (mean_ci(&all), mean_ci(&others));
+    println!(
+        "points per player per round: {all:.2} ±{all_ci:.2}, without whoever went out {others:.2} ±{others_ci:.2}"
+    );
+    let points: Vec<String> = points_by_round.iter().map(|p| format!("{p:.1}")).collect();
+    println!("points per player by round: {}\n", points.join(" "));
 }
 
 fn main() {

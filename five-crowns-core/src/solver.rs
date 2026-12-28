@@ -375,6 +375,17 @@ pub fn discard_options(hand: &[Card], wild_rank: u8) -> Vec<(Card, u16)> {
     options
 }
 
+/// The discard that leaves the fewest points, and the arrangement after it.
+/// Among equal discards it gives up the most expensive card.
+pub fn best_turn(hand: &[Card], wild_rank: u8) -> Option<(Card, Layout)> {
+    let (discard, _) = discard_options(hand, wild_rank)
+        .into_iter()
+        .min_by_key(|&(card, points)| (points, std::cmp::Reverse(card.points(wild_rank))))?;
+    let mut kept = hand.to_vec();
+    kept.remove(kept.iter().position(|&c| c == discard)?);
+    Some((discard, best_layout(&kept, wild_rank)))
+}
+
 /// The best arrangement of a hand, with wilds placed where they are used.
 pub fn best_layout(hand: &[Card], wild_rank: u8) -> Layout {
     let mut search = Search::<true, false>::new(hand, wild_rank, false);
@@ -554,6 +565,14 @@ mod tests {
         assert_eq!(deadwood_after_discard(&hand, 5), 16);
         let hand = parse_cards("8H 8C 8D KH KC KD KS").unwrap();
         assert_eq!(deadwood_after_discard(&hand, 6), 0);
+    }
+
+    #[test]
+    fn best_turn_gives_up_the_most_expensive_of_equal_discards() {
+        let hand = parse_cards("8H 8C 8D KS").unwrap();
+        let (discard, layout) = best_turn(&hand, 3).unwrap();
+        assert_eq!((discard.to_string().as_str(), layout.points), ("KS", 0));
+        assert_eq!(best_turn(&[], 3), None);
     }
 
     #[test]

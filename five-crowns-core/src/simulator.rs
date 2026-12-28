@@ -41,6 +41,10 @@ pub struct GameStats {
     pub seats: Vec<SeatStats>,
     /// Turns in each round, all players together.
     pub round_turns: Vec<u32>,
+    /// The turn on which someone went out in each round, counting from 1.
+    pub round_out_turns: Vec<Option<u32>>,
+    /// Points scored in each round, per player.
+    pub round_points: Vec<Vec<u32>>,
     pub rounds_closed_by_lap_limit: u32,
 }
 
@@ -84,6 +88,17 @@ impl GameStats {
                 .rounds
                 .iter()
                 .map(|r| r.turns.len() as u32)
+                .collect(),
+            round_out_turns: history
+                .rounds
+                .iter()
+                .map(|r| r.turns.iter().position(|t| t.went_out))
+                .map(|at| at.map(|i| i as u32 + 1))
+                .collect(),
+            round_points: history
+                .rounds
+                .iter()
+                .map(|r| r.results.iter().map(|p| p.points).collect())
                 .collect(),
             rounds_closed_by_lap_limit: history
                 .rounds

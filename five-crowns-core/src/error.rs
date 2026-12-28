@@ -12,6 +12,7 @@ pub enum GameError {
     InvalidMeld(String),
     CannotGoOut,
     GameOver,
+    InvalidSave(String),
     UnknownRules(String),
     UnknownStrategy(String),
     UnsupportedStrategy { strategy: String, rules: String },
@@ -39,6 +40,7 @@ impl fmt::Display for GameError {
                 "to go out, every card except your discard must be in a book or run"
             ),
             Self::GameOver => write!(f, "the game is over"),
+            Self::InvalidSave(why) => write!(f, "this save cannot be read: {why}"),
             Self::UnknownRules(id) => write!(f, "unknown rule set: {id}"),
             Self::UnknownStrategy(name) => write!(f, "unknown strategy: {name}"),
             Self::UnsupportedStrategy { strategy, rules } => {

@@ -524,6 +524,10 @@ mod tests {
         );
         for index in [40, 7, 8, 0] {
             let open = read(replay.frame(index, None));
+            if open["view"]["phase"] == "round_over" {
+                assert_eq!(open["analysis"], json!([]));
+                continue;
+            }
             assert_eq!(open["analysis"].as_array().unwrap().len(), 3);
             let own = read(replay.frame(index, Some(1)));
             assert_eq!(own["analysis"].as_array().unwrap().len(), 1);

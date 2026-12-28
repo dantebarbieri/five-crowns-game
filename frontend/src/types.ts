@@ -8,9 +8,7 @@ export interface Face {
   suit: Suit;
 }
 
-export type MeldKind =
-  | { type: 'book'; rank: number }
-  | { type: 'run'; suit: Suit; start: number };
+export type MeldKind = { type: 'book'; rank: number } | { type: 'run'; suit: Suit; start: number };
 
 export interface Meld {
   kind: MeldKind;
@@ -75,4 +73,118 @@ export interface GameView {
   results: PlayerResult[] | null;
   closed_by_lap_limit: boolean;
   winners: number[];
+}
+
+export interface Seat {
+  name: string;
+  /** The bot playing this seat, or null for a person. */
+  strategy: string | null;
+}
+
+export type PlayerAction =
+  | { type: 'draw_from_deck' }
+  | { type: 'draw_from_pile'; pile: number }
+  | { type: 'discard'; card: CardCode }
+  | { type: 'go_out'; discard: CardCode; melds: CardCode[][] }
+  | { type: 'lay_down'; discard: CardCode; melds: CardCode[][] }
+  | { type: 'continue_to_next_round' };
+
+export interface StrategyInfo {
+  name: string;
+  summary: string;
+  complexity: 'trivial' | 'low' | 'medium' | 'high';
+  drawing: string;
+  discarding: string;
+  strengths: string[];
+  weaknesses: string[];
+}
+
+export interface RuleSet {
+  id: string;
+  name: string;
+  min_players: number;
+  max_players: number;
+  /** The bots that play these rules. */
+  strategies: StrategyInfo[];
+}
+
+export interface Evaluation {
+  melds: (Meld | null)[];
+  leftover: CardCode[];
+  points: number;
+}
+
+export interface BestTurn {
+  discard: CardCode;
+  layout: Layout;
+}
+
+export interface SaveInfo {
+  rules: string;
+  seats: Seat[];
+  engine_rev: number;
+  current: boolean;
+  actions: number;
+  problem: string | null;
+  round: number;
+  finished: boolean;
+  totals: number[];
+}
+
+export interface ReplayInfo {
+  rules: string;
+  seats: Seat[];
+  actions: number;
+  rounds: number[];
+}
+
+export interface HandAnalysis {
+  player: number;
+  hand: CardCode[];
+  discard: CardCode | null;
+  layout: Layout;
+  chosen: { discard: CardCode; points: number } | null;
+}
+
+export interface ReplayFrame {
+  view: GameView;
+  analysis: HandAnalysis[];
+}
+
+export interface SimulationConfig {
+  rules: string;
+  strategies: string[];
+  num_games: number;
+  base_seed: number;
+}
+
+/** A mean and its 95% margin of error. */
+export interface Estimate {
+  mean: number;
+  margin: number;
+}
+
+export interface SimulationSummary {
+  num_games: number;
+  seats: {
+    win_rate: Estimate;
+    score: Estimate;
+    min_score: number;
+    max_score: number;
+    went_out: Estimate;
+    pile_draw_share: number;
+    other_pile_draw_share: number;
+  }[];
+  turns_per_game: Estimate;
+  laps_until_out: Estimate;
+  points_per_round: Estimate;
+  reshuffles: number;
+  rounds_closed_by_lap_limit: number;
+}
+
+export interface GameRow {
+  index: number;
+  scores: number[];
+  winners: number[];
+  turns: number;
 }

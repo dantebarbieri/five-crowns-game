@@ -1,21 +1,12 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Moon, Sun } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { HandView } from '@/components/cards/hand-view';
-import { FlipCard, PlayingCard, type CardMoment } from '@/components/cards/playing-card';
+import { FlipCard, PlayingCard } from '@/components/cards/playing-card';
 import { SuitIcon } from '@/components/cards/suits';
 import { Deck, Pile, TableView, WildBadge } from '@/components/cards/table-view';
 import fixture from '@/fixtures/gallery.json';
 import { cardCode, rankName, SUITS } from '@/lib/cards';
-import {
-  allCards,
-  applyLayout,
-  groupCards,
-  handFromCards,
-  sortLoose,
-  ungroupCards,
-  type Hand,
-} from '@/lib/hand';
+import { allCards, applyLayout, groupCards, handFromCards, sortLoose, ungroupCards, type Hand } from '@/lib/hand';
 import { flyFrom } from '@/lib/motion';
 import type { CardCode, GameView, Layout } from '@/types';
 
@@ -47,26 +38,7 @@ function Section({ id, title, note, children }: { id: string; title: string; not
 }
 
 function Felt({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return (
-    <div className={`-mx-3 border-y-4 border-felt-edge bg-felt p-3 sm:mx-0 sm:rounded-xl sm:border-4 sm:p-5 ${className}`}>
-      {children}
-    </div>
-  );
-}
-
-function ThemeToggle() {
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
-  const toggle = () => {
-    document.documentElement.classList.toggle('dark', !dark);
-    localStorage.setItem('theme', dark ? 'light' : 'dark');
-    setDark(!dark);
-  };
-  return (
-    <Button variant="outline" onClick={toggle}>
-      {dark ? <Sun /> : <Moon />}
-      {dark ? 'Light theme' : 'Dark theme'}
-    </Button>
-  );
+  return <div className={`rounded-xl bg-felt p-3 sm:p-5 ${className}`}>{children}</div>;
 }
 
 function HandTools({
@@ -90,10 +62,20 @@ function HandTools({
   };
   return (
     <div className="mt-3 flex flex-wrap gap-2">
-      <Button size="lg" variant="secondary" className="px-3 sm:px-5" onClick={() => apply(sortLoose(hand, 'rank', wildRank))}>
+      <Button
+        size="lg"
+        variant="secondary"
+        className="px-3 sm:px-5"
+        onClick={() => apply(sortLoose(hand, 'rank', wildRank))}
+      >
         Sort by rank
       </Button>
-      <Button size="lg" variant="secondary" className="px-3 sm:px-5" onClick={() => apply(sortLoose(hand, 'suit', wildRank))}>
+      <Button
+        size="lg"
+        variant="secondary"
+        className="px-3 sm:px-5"
+        onClick={() => apply(sortLoose(hand, 'suit', wildRank))}
+      >
         Sort by suit
       </Button>
       {best && (
@@ -101,10 +83,22 @@ function HandTools({
           Suggest melds
         </Button>
       )}
-      <Button size="lg" variant="secondary" className="px-3 sm:px-5" disabled={selected.size < 3} onClick={() => apply(groupCards(hand, selected))}>
+      <Button
+        size="lg"
+        variant="secondary"
+        className="px-3 sm:px-5"
+        disabled={selected.size < 3}
+        onClick={() => apply(groupCards(hand, selected))}
+      >
         Group selected
       </Button>
-      <Button size="lg" variant="secondary" className="px-3 sm:px-5" disabled={selected.size === 0} onClick={() => apply(ungroupCards(hand, selected))}>
+      <Button
+        size="lg"
+        variant="secondary"
+        className="px-3 sm:px-5"
+        disabled={selected.size === 0}
+        onClick={() => apply(ungroupCards(hand, selected))}
+      >
         Ungroup
       </Button>
     </div>
@@ -319,13 +313,7 @@ function Faces() {
               </p>
               <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-11">
                 {RANKS.map((rank) => (
-                  <PlayingCard
-                    key={rank}
-                    card={cardCode(rank, suit)}
-                    wildRank={wild}
-                    width={96}
-                    className="!w-full"
-                  />
+                  <PlayingCard key={rank} card={cardCode(rank, suit)} wildRank={wild} width={96} className="!w-full" />
                 ))}
               </div>
             </div>
@@ -340,37 +328,37 @@ function Faces() {
   );
 }
 
-const PICTURES: { card: CardCode; play: CardMoment; label: string; wildRank?: number }[] = [
-  { card: 'K*', play: 'drawn', label: 'Draw the king' },
-  { card: 'QH', play: 'drawn', label: 'Draw the queen' },
-  { card: 'JC', play: 'played', label: 'Discard the jack' },
-  { card: 'Joker', play: 'drawn', label: 'Draw the joker' },
-  { card: '7D', play: 'wild', label: 'Turn 7s wild', wildRank: 7 },
+const PICTURES: { card: CardCode; label: string }[] = [
+  ...[13, 12, 11].flatMap((rank) =>
+    SUITS.map((suit) => ({ card: cardCode(rank, suit), label: `${rankName(rank)} of ${suit}` })),
+  ),
+  { card: 'Joker', label: 'joker' },
+  { card: '7D', label: '7s turn wild' },
 ];
 
 function PictureDemo() {
   const [plays, setPlays] = useState<number[]>(PICTURES.map(() => 0));
   return (
     <Felt>
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-5">
-        {PICTURES.map(({ card, play, label, wildRank }, i) => (
-          <div key={card} className="space-y-3">
+      <div className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-6">
+        {PICTURES.map(({ card, label }, i) => (
+          <button
+            key={card}
+            type="button"
+            className="cursor-pointer space-y-1 rounded-md text-sm text-felt-foreground outline-none focus-visible:ring-4 focus-visible:ring-[#9fd8ff]"
+            onClick={() => setPlays(plays.map((n, at) => (at === i ? n + 1 : n)))}
+          >
             <PlayingCard
               key={plays[i]}
               card={card}
-              wildRank={play === 'wild' && plays[i] === 0 ? undefined : wildRank}
-              width={180}
+              wildRank={card === '7D' && plays[i] > 0 ? 7 : undefined}
+              width={150}
               className="!w-full"
-              play={plays[i] > 0 ? play : undefined}
+              play={plays[i] === 0 ? undefined : card === '7D' ? 'wild' : 'drawn'}
+              decorative
             />
-            <Button
-              variant="secondary"
-              className="w-full"
-              onClick={() => setPlays(plays.map((n, at) => (at === i ? n + 1 : n)))}
-            >
-              {label}
-            </Button>
-          </div>
+            <span className="block">{label}</span>
+          </button>
         ))}
       </div>
     </Felt>
@@ -387,7 +375,7 @@ const STATES = [
 
 export default function GalleryRoute() {
   return (
-    <main className="mx-auto max-w-6xl space-y-12 px-3 py-6 sm:px-6">
+    <main className="mx-auto max-w-6xl space-y-12 px-4 py-6 sm:px-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-display text-4xl font-bold">Card gallery</h1>
@@ -395,7 +383,6 @@ export default function GalleryRoute() {
             Every face, state and table layout for Five Crowns. Hands and tables come from real engine games.
           </p>
         </div>
-        <ThemeToggle />
       </header>
 
       <Section id="courts" title="Court cards, joker and back">
@@ -412,7 +399,7 @@ export default function GalleryRoute() {
       <Section
         id="hands"
         title="Hands"
-        note="Tap to select, drag to move, or use the arrow keys, with Alt to move a card. Suggested melds come from the engine's solver. Groups you make yourself are not checked here yet."
+        note="Tap to select, drag to move, or use the arrow keys, with Alt to move a card. Suggested melds come from the engine's solver."
       >
         <div className="grid gap-8">
           <HandDemo data={HANDS[2]} />
@@ -439,14 +426,18 @@ export default function GalleryRoute() {
         <TableDemo view={TABLES.last} />
       </Section>
 
-      <Section id="motion" title="Motion" note="With reduced motion turned on in your system, cards change place without moving.">
+      <Section
+        id="motion"
+        title="Motion"
+        note="With reduced motion turned on in your system, cards change place without moving."
+      >
         <MotionDemo />
       </Section>
 
       <Section
         id="pictures"
         title="Moving pictures"
-        note="Pictured cards move once when they are drawn, discarded or turn wild, then stay still. First examples; each character gets its own gesture later."
+        note="Tap a card. Each character has a gesture of their own, played once when the card is drawn, taken or discarded."
       >
         <PictureDemo />
       </Section>
@@ -475,11 +466,6 @@ export default function GalleryRoute() {
       <Section id="faces" title="All faces" note="Pick a wild rank to see how the cards change from round to round.">
         <Faces />
       </Section>
-
-      <footer className="border-t pt-4 text-sm text-muted-foreground">
-        Unofficial fan project. Five Crowns is a trademark of its owner, who is not involved with and does not
-        endorse this site. All artwork here is original.
-      </footer>
     </main>
   );
 }

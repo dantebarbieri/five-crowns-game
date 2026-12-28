@@ -1,13 +1,52 @@
-import type { GameView, LaidHand } from '@/types';
-import { cardName, meldName, rankName } from '@/lib/cards';
+import { ChevronRight } from 'lucide-react';
+import type { CSSProperties, ReactNode } from 'react';
+import type { CardCode, GameView, LaidHand } from '@/types';
+import { cardName, meldName, parseCard, rankLabel, rankName } from '@/lib/cards';
+import {
+  describeEvent,
+  eventsSinceMyTurn,
+  isPlaying,
+  isShared,
+  pileName,
+  playerName,
+  possessive,
+  seatOrder,
+  type TableEvent,
+} from '@/lib/table';
+import { useWidth } from '@/lib/use-width';
 import { cn } from '@/lib/utils';
 import { PlayingCard } from './playing-card';
+import { PALETTES, SuitIcon } from './suits';
 
 export function WildBadge({ wildRank }: { wildRank: number }) {
   return (
-    <p className="font-display rounded-md bg-[#ffe9ad] px-2 py-0.5 text-base font-bold text-[#4a2d00]">
+    <p className="font-display rounded-md bg-[#ffe9ad] px-2 py-0.5 text-base leading-6 font-bold whitespace-nowrap text-[#4a2d00]">
       {rankName(wildRank)[0].toUpperCase() + rankName(wildRank).slice(1)}s are wild
     </p>
+  );
+}
+
+/** A card small enough to sit in a sentence. */
+export function CardChip({ card, wildRank }: { card: CardCode; wildRank?: number }) {
+  const face = parseCard(card);
+  const wild = !face || face.rank === wildRank;
+  return (
+    <span
+      role="img"
+      aria-label={cardName(card, wildRank)}
+      className={cn(
+        'font-display inline-flex h-5 items-center gap-0.5 rounded px-1 align-middle text-base leading-none font-bold',
+        wild ? 'bg-[#ffe9ad]' : 'bg-[#fffdf6]',
+      )}
+      style={{ color: face ? PALETTES[face.suit].main : '#4a2d00' }}
+    >
+      {face ? rankLabel(face.rank) : 'Joker'}
+      {face && (
+        <span aria-hidden>
+          <SuitIcon suit={face.suit} className="size-3" />
+        </span>
+      )}
+    </span>
   );
 }
 
@@ -20,6 +59,8 @@ export function Pile({
   target,
   disabled,
   onPick,
+  fresh,
+  pictureMs,
 }: {
   cards: string[];
   label: string;
@@ -28,6 +69,9 @@ export function Pile({
   target?: boolean;
   disabled?: boolean;
   onPick?: () => void;
+  /** The top card has just been discarded. */
+  fresh?: boolean;
+  pictureMs?: number;
 }) {
   const top = cards.at(-1);
   if (top === undefined) {
@@ -46,9 +90,9 @@ export function Pile({
     <button
       type="button"
       onClick={onPick}
-      disabled={!target}
+      disabled={!target || !onPick}
       aria-label={`${label}: ${cardName(top, wildRank)}, ${cards.length} ${cards.length === 1 ? 'card' : 'cards'}`}
-      className="relative rounded-md outline-none focus-visible:ring-4 focus-visible:ring-[#9fd8ff] enabled:cursor-pointer enabled:transition-transform enabled:hover:-translate-y-1 motion-reduce:enabled:hover:translate-y-0"
+      className="relative block rounded-md outline-none focus-visible:ring-4 focus-visible:ring-[#9fd8ff] enabled:cursor-pointer enabled:transition-transform enabled:hover:-translate-y-1 motion-reduce:enabled:hover:translate-y-0"
     >
       {cards.length > 1 && (
         <span
@@ -56,7 +100,17 @@ export function Pile({
           className="absolute inset-0 translate-x-[3px] translate-y-[3px] rounded-md bg-[#d9d2bd] shadow"
         />
       )}
-      <PlayingCard card={top} wildRank={wildRank} width={width} target={target} disabled={disabled} decorative />
+      <PlayingCard
+        key={cards.length}
+        card={top}
+        wildRank={wildRank}
+        width={width}
+        target={target}
+        disabled={disabled}
+        play={fresh ? 'played' : undefined}
+        playMs={pictureMs}
+        decorative
+      />
     </button>
   );
 }
@@ -76,82 +130,52 @@ export function Deck({
     <button
       type="button"
       onClick={onPick}
-      disabled={!target}
+      disabled={!target || !onPick}
       aria-label={`Deck, ${count} cards left`}
-      className="relative rounded-md outline-none focus-visible:ring-4 focus-visible:ring-[#9fd8ff] enabled:cursor-pointer"
+      className="relative block rounded-md outline-none focus-visible:ring-4 focus-visible:ring-[#9fd8ff] enabled:cursor-pointer"
     >
-      <span aria-hidden className="absolute inset-0 translate-x-[5px] translate-y-[5px] rounded-md bg-[#d9d2bd] shadow" />
-      <span aria-hidden className="absolute inset-0 translate-x-[2.5px] translate-y-[2.5px] rounded-md bg-[#efe9d6] shadow" />
+      <span
+        aria-hidden
+        className="absolute inset-0 translate-x-[5px] translate-y-[5px] rounded-md bg-[#d9d2bd] shadow"
+      />
+      <span
+        aria-hidden
+        className="absolute inset-0 translate-x-[2.5px] translate-y-[2.5px] rounded-md bg-[#efe9d6] shadow"
+      />
       <PlayingCard card={null} width={width} target={target} decorative />
     </button>
   );
 }
 
-function Seat({
-  view,
-  player,
-  pile,
-  cardWidth,
-}: {
-  view: GameView;
-  player: number;
-  pile: number | null;
-  cardWidth: number;
-}) {
-  const active = view.current_player === player;
+export function MeldCards({ cards, wildRank, width = 46 }: { cards: CardCode[]; wildRank: number; width?: number }) {
   return (
-    <div
-      className={cn(
-        'flex min-w-0 items-center gap-3 rounded-lg bg-black/15 p-2.5',
-        active && 'ring-2 ring-[#f0bd4e]',
-      )}
-    >
-      {pile !== null && (
-        <Pile
-          cards={view.piles[pile]}
-          label={`${view.player_names[player]}'s discard pile`}
-          wildRank={view.wild_rank}
-          width={cardWidth}
-          target={view.drawable_piles.includes(pile)}
+    <div className="flex">
+      {cards.map((card, i) => (
+        <PlayingCard
+          key={i}
+          card={card}
+          wildRank={wildRank}
+          width={width}
+          style={{ marginLeft: i === 0 ? 0 : -width * 0.48 } as CSSProperties}
         />
-      )}
-      <div className="min-w-0 flex-1 text-felt-foreground">
-        <p className="truncate text-sm font-semibold">{view.player_names[player]}</p>
-        <p className="font-display text-sm leading-tight text-felt-muted">
-          {view.hand_sizes[player]} cards
-        </p>
-        <p className="font-display text-sm leading-tight text-felt-muted">{view.totals[player]} pts</p>
-        {view.dealer === player && (
-          <p className="font-display text-sm leading-tight font-bold text-[#f7d98b]">Dealer</p>
-        )}
-      </div>
+      ))}
     </div>
   );
 }
 
 export function LaidMelds({ laid, name, wildRank }: { laid: LaidHand; name: string; wildRank: number }) {
   return (
-    <section aria-label={`${name}'s melds`} className="rounded-lg bg-black/15 p-2 text-felt-foreground">
+    <section aria-label={`${possessive(name)} melds`} className="rounded-lg bg-black/15 p-2 text-felt-foreground">
       <h4 className="mb-2 text-sm font-semibold">
         {name}
         <span className="font-normal text-felt-muted">
-          {laid.leftover_count === 0 ? ' laid down everything' : ` has ${laid.leftover_count} left over`}
+          {laid.leftover_count === 0 ? ': laid down everything' : `: ${laid.leftover_count} left over`}
         </span>
       </h4>
       <div className="flex flex-wrap gap-x-4 gap-y-3">
         {laid.melds.map((meld, m) => (
           <figure key={m}>
-            <div className="flex">
-              {meld.cards.map((card, i) => (
-                <PlayingCard
-                  key={i}
-                  card={card}
-                  wildRank={wildRank}
-                  width={46}
-                  style={{ marginLeft: i === 0 ? 0 : -22 }}
-                />
-              ))}
-            </div>
+            <MeldCards cards={meld.cards} wildRank={wildRank} />
             <figcaption className="font-display mt-1 text-sm text-felt-muted">{meldName(meld)}</figcaption>
           </figure>
         ))}
@@ -160,73 +184,215 @@ export function LaidMelds({ laid, name, wildRank }: { laid: LaidHand; name: stri
   );
 }
 
-/** Everything on the table except the viewer's own hand. */
+function seatTag(view: GameView, position: number, count: number): string | null {
+  if (view.viewer === null) return null;
+  if (count === 1) return 'Opponent';
+  if (position === 0) return 'After you';
+  if (position === count - 1) return 'Before you';
+  return null;
+}
+
+function SeatBox({
+  view,
+  player,
+  first,
+  tag,
+  cardWidth,
+  onDraw,
+  pictureMs,
+}: {
+  view: GameView;
+  player: number;
+  first: boolean;
+  tag: string | null;
+  cardWidth: number;
+  onDraw?: (source: 'deck' | number) => void;
+  pictureMs?: number;
+}) {
+  const shared = isShared(view);
+  const active = isPlaying(view) && view.current_player === player;
+  const laid = view.laid.find((l) => l.player === player);
+  const last = view.turns.at(-1);
+  return (
+    <li className="flex min-w-0 flex-1" aria-current={active || undefined}>
+      {!first && <ChevronRight aria-hidden className="size-3.5 shrink-0 self-center text-felt-muted" strokeWidth={3} />}
+      <div
+        data-spot={`seat-${player}`}
+        className={cn(
+          'flex min-w-0 flex-1 flex-col items-center rounded-lg bg-black/15 px-0.5 pt-0.5 pb-1 text-center text-felt-foreground',
+          active && 'bg-black/35 ring-2 ring-[#f0bd4e]',
+        )}
+      >
+        <p
+          className={cn(
+            'font-display h-4 leading-4 whitespace-nowrap',
+            cardWidth < 52 ? 'text-xs' : 'text-sm',
+            active ? 'font-bold text-[#f7d98b]' : 'text-felt-muted',
+          )}
+        >
+          {active ? 'Playing' : (tag ?? <span className="sr-only">{`Seat ${player + 1}`}</span>)}
+        </p>
+        <p className="w-full truncate text-xs leading-4 font-semibold sm:text-sm sm:leading-5">
+          {view.player_names[player]}
+        </p>
+        {!shared && (
+          <div data-spot={`pile-${player}`} className="my-1">
+            <Pile
+              cards={view.piles[player]}
+              label={`${possessive(view.player_names[player])} discard pile`}
+              wildRank={view.wild_rank}
+              width={cardWidth}
+              target={onDraw && view.drawable_piles.includes(player)}
+              onPick={onDraw && (() => onDraw(player))}
+              fresh={view.phase !== 'discard' && last?.discard_pile === player}
+              pictureMs={pictureMs}
+            />
+          </div>
+        )}
+        <p className="font-display text-sm leading-4 whitespace-nowrap text-felt-muted">
+          {laid ? (
+            <span className="font-bold text-[#f7d98b]">{view.went_out === player ? 'Went out' : 'Laid down'}</span>
+          ) : (
+            <>
+              <span className="max-sm:sr-only">{view.hand_sizes[player]} cards, </span>
+              {view.totals[player]} pts
+            </>
+          )}
+        </p>
+      </div>
+    </li>
+  );
+}
+
+function PickupLine({ view, event }: { view: GameView; event: TableEvent }) {
+  const name = playerName(view, event.player);
+  if (event.source.from === 'deck') {
+    return <span className="text-felt-muted">{name} drew from the deck</span>;
+  }
+  return (
+    <span className="font-semibold">
+      {name} took <CardChip card={event.drawn!} wildRank={view.wild_rank} />{' '}
+      {isShared(view) ? '' : `from ${pileName(view, event.source.pile, event.player)}`}
+    </span>
+  );
+}
+
+/** Who took what since the viewer last played. */
+function News({ view, height }: { view: GameView; height: number }) {
+  const events = eventsSinceMyTurn(view);
+  const latest = events[0];
+  return (
+    <div className="min-w-0 flex-1 self-stretch rounded-lg bg-black/15 px-2 py-1 text-felt-foreground">
+      <p className="font-display text-sm leading-5 text-felt-muted">
+        {view.viewer === null ? 'Recent draws' : 'Since your last turn'}
+      </p>
+      <ol
+        style={{ maxHeight: height }}
+        className="space-y-0.5 overflow-y-auto text-[13px] leading-5"
+        tabIndex={events.length > 3 ? 0 : undefined}
+        aria-label="Recent draws, newest first"
+      >
+        {events.length === 0 && <li className="text-felt-muted">Nothing yet</li>}
+        {events.map((event) => (
+          <li key={event.key}>
+            <PickupLine view={view} event={event} />
+          </li>
+        ))}
+      </ol>
+      <p className="sr-only" aria-live="polite">
+        {latest && describeEvent(view, latest)}
+      </p>
+    </div>
+  );
+}
+
+/** Everything on the table except the hand itself. */
 export function TableView({
   view,
   onDraw,
+  pictureMs,
+  roomy,
+  aside,
 }: {
   view: GameView;
+  /** Given only when the viewer may draw. */
   onDraw?: (source: 'deck' | number) => void;
+  pictureMs?: number;
+  /** There is height to spare for larger cards. */
+  roomy?: boolean;
+  aside?: ReactNode;
 }) {
-  const me = view.viewer ?? 0;
-  const players = view.player_names.length;
-  const others = Array.from({ length: players - 1 }, (_, i) => (me + i + 1) % players);
-  const shared = view.pile_owners[0] === null;
-  const drawing = view.phase === 'draw' && view.current_player === me;
-  const pileProps = (pile: number) => ({
-    cards: view.piles[pile],
-    wildRank: view.wild_rank,
-    target: drawing && view.drawable_piles.includes(pile),
-    onPick: () => onDraw?.(pile),
-  });
+  const [ref, measured] = useWidth();
+  const width = measured || 366;
+  const me = view.viewer;
+  const order = seatOrder(view);
+  const shared = isShared(view);
+  const wide = width >= 640;
+  const room = (width - (order.length - 1) * 14) / order.length - 8;
+  const seatCard = Math.max(34, Math.min(wide ? 84 : roomy ? 64 : 50, room));
+  const pileCard = wide ? 96 : roomy ? 70 : 56;
+  const pile = shared ? 0 : me;
+  const myTurn = me !== null && isPlaying(view) && view.current_player === me;
+  const last = view.turns.at(-1);
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-felt-foreground">
-        <p className="text-sm">
-          Round {view.round + 1} of {view.num_rounds}
-        </p>
-        <WildBadge wildRank={view.wild_rank} />
-      </div>
-      <div
-        className={cn(
-          'grid grid-cols-2 gap-2 sm:grid-cols-3',
-          others.length > 3 ? 'lg:grid-cols-6' : 'lg:grid-cols-3',
-          others.length === 3 && shared && 'grid-cols-3',
-        )}
+    <div ref={ref} className="space-y-2">
+      <ol
+        className="flex items-stretch"
+        aria-label={me === null ? 'Players in turn order' : 'Other players, in turn order after you'}
       >
-        {others.map((player) => (
-          <Seat key={player} view={view} player={player} pile={shared ? null : player} cardWidth={58} />
+        {order.map((player, i) => (
+          <SeatBox
+            key={player}
+            view={view}
+            player={player}
+            first={i === 0}
+            tag={seatTag(view, i, order.length)}
+            cardWidth={seatCard}
+            onDraw={onDraw}
+            pictureMs={pictureMs}
+          />
         ))}
-      </div>
-      <div className="flex items-end justify-center gap-8 pt-2 text-felt-foreground">
-        <figure className="flex flex-col items-center gap-2">
-          <Deck
-            count={view.deck_remaining}
-            width={74}
-            target={drawing && view.can_draw_from_deck}
-            onPick={() => onDraw?.('deck')}
-          />
-          <figcaption className="font-display text-sm text-felt-muted">Deck, {view.deck_remaining}</figcaption>
-        </figure>
-        <figure className="flex flex-col items-center gap-2">
-          <Pile
-            {...pileProps(shared ? 0 : me)}
-            label={shared ? 'Discard pile' : 'Your discard pile'}
-            width={74}
-          />
-          <figcaption className="font-display text-sm text-felt-muted">
-            {shared ? 'Discard pile' : 'Your pile'}
+      </ol>
+      <div className={cn('flex items-center gap-3 text-felt-foreground', wide && 'mx-auto max-w-2xl gap-6')}>
+        <figure className="flex shrink-0 flex-col items-center gap-1.5">
+          <div data-spot="deck">
+            <Deck
+              count={view.deck_remaining}
+              width={pileCard}
+              target={!!onDraw && view.can_draw_from_deck}
+              onPick={onDraw && (() => onDraw('deck'))}
+            />
+          </div>
+          <figcaption className="font-display text-sm leading-4 text-felt-muted">
+            Deck, {view.deck_remaining}
           </figcaption>
         </figure>
+        {pile !== null && (
+          <figure
+            className={cn(
+              'flex shrink-0 flex-col items-center gap-1.5 rounded-lg',
+              !shared && myTurn && 'ring-2 ring-[#f0bd4e] ring-offset-4 ring-offset-felt',
+            )}
+          >
+            <div data-spot={`pile-${pile}`}>
+              <Pile
+                cards={view.piles[pile]}
+                label={shared ? 'Discard pile' : 'Your discard pile'}
+                wildRank={view.wild_rank}
+                width={pileCard}
+                target={!!onDraw && view.drawable_piles.includes(pile)}
+                onPick={onDraw && (() => onDraw(pile))}
+                fresh={view.phase !== 'discard' && last?.discard_pile === pile}
+                pictureMs={pictureMs}
+              />
+            </div>
+            <figcaption className="font-display text-sm leading-4 text-felt-muted">
+              {shared ? 'Discards' : 'Your pile'}
+            </figcaption>
+          </figure>
+        )}
+        {aside ?? <News view={view} height={pileCard * 1.4 - 8} />}
       </div>
-      {view.laid.map((laid) => (
-        <LaidMelds
-          key={laid.player}
-          laid={laid}
-          name={view.player_names[laid.player]}
-          wildRank={view.wild_rank}
-        />
-      ))}
     </div>
   );
 }

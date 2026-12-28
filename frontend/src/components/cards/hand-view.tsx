@@ -1,6 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { cardName } from '@/lib/cards';
+import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { cardName, isWild } from '@/lib/cards';
 import { allCards, dropTarget, layoutHand, LOOSE, moveCard, nudgeCard, type Hand } from '@/lib/hand';
+import { flyFrom } from '@/lib/motion';
+import { useWidth } from '@/lib/use-width';
 import { cn } from '@/lib/utils';
 import { PlayingCard } from './playing-card';
 
@@ -15,20 +17,6 @@ interface Drag {
   active: boolean;
 }
 
-function useWidth() {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(0);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setWidth(el.clientWidth);
-    const observer = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-  return [ref, width] as const;
-}
-
 export interface HandViewProps {
   hand: Hand;
   wildRank: number;
@@ -40,6 +28,14 @@ export interface HandViewProps {
   disabled?: boolean;
   label?: string;
   maxCardWidth?: number;
+  /** Where new cards come from, for the travel animation. */
+  origin?: () => DOMRect | null;
+  /** Cards can be focused but not selected or moved. */
+  readOnly?: boolean;
+  /** The hand was just dealt, so its first cards also travel. */
+  dealt?: boolean;
+  travelMs?: number;
+  pictureMs?: number;
 }
 
 /**
@@ -56,6 +52,11 @@ export function HandView({
   disabled,
   label = 'Your hand',
   maxCardWidth,
+  origin,
+  readOnly,
+  dealt,
+  travelMs = 420,
+  pictureMs,
 }: HandViewProps) {
   const [ref, width] = useWidth();
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -66,8 +67,25 @@ export function HandView({
   const cards = allCards(hand);
   const tabStop = cards.some((c) => c.key === focusKey) ? focusKey : cards[0]?.key;
 
+  const seen = useRef<Set<string> | null>(null);
+  const opening = useRef(new Set(dealt ? cards.map((c) => c.key) : []));
+  useLayoutEffect(() => {
+    if (width === 0) return;
+    const before = seen.current;
+    seen.current = new Set(cards.map((c) => c.key));
+    const from = travelMs > 0 && (before || dealt) ? origin?.() : null;
+    if (!from) return;
+    let order = 0;
+    for (const { key } of cards) {
+      const el = buttons.current.get(key)?.firstElementChild;
+      if (before?.has(key) || !(el instanceof HTMLElement)) continue;
+      flyFrom(el, from, { delay: order * 45, duration: travelMs, turn: -10 });
+      order += 1;
+    }
+  });
+
   const onPointerDown = (key: string) => (e: PointerEvent) => {
-    if (disabled || e.button !== 0) return;
+    if (disabled || readOnly || e.button !== 0) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     setDrag({ key, startX: e.clientX, startY: e.clientY, dx: 0, dy: 0, active: false });
   };
@@ -98,7 +116,7 @@ export function HandView({
       justDragged.current = false;
       return;
     }
-    if (!disabled) onSelect(key);
+    if (!disabled && !readOnly) onSelect(key);
   };
 
   const onKeyDown = (key: string) => (e: KeyboardEvent) => {
@@ -106,7 +124,7 @@ export function HandView({
     if (!step) return;
     e.preventDefault();
     if (e.altKey) {
-      if (disabled) return;
+      if (disabled || readOnly) return;
       const next = nudgeCard(hand, key, step);
       onChange(next);
       const at = allCards(next).findIndex((c) => c.key === key) + 1;
@@ -130,7 +148,10 @@ export function HandView({
           <div
             key={`${b.groupId}-${b.y}`}
             aria-hidden
-            className="font-display absolute flex h-[18px] items-center overflow-hidden rounded-t-md bg-felt-edge px-1.5 text-[13px] leading-none font-medium whitespace-nowrap text-felt-foreground"
+            className={cn(
+              'font-display absolute flex h-[18px] items-center overflow-hidden rounded-t-md px-1.5 text-[13px] leading-none font-medium whitespace-nowrap',
+              b.valid ? 'bg-felt-edge text-felt-foreground' : 'bg-[#f3d9d2] text-[#5c1a10]',
+            )}
             style={{ left: b.x, top: b.y, width: b.width, zIndex: b.z }}
           >
             {b.label}
@@ -158,10 +179,11 @@ export function HandView({
                 else buttons.current.delete(place.key);
               }}
               type="button"
-              aria-pressed={isSelected}
+              aria-pressed={readOnly ? undefined : isSelected}
               aria-disabled={disabled || undefined}
               aria-label={parts.filter(Boolean).join(', ')}
               tabIndex={place.key === tabStop ? 0 : -1}
+              data-key={place.key}
               data-dragging={dragging || undefined}
               onFocus={() => setFocusKey(place.key)}
               onKeyDown={onKeyDown(place.key)}
@@ -171,7 +193,8 @@ export function HandView({
               onPointerCancel={() => setDrag(null)}
               onClick={() => onClick(place.key)}
               className={cn(
-                'hand-card absolute top-0 left-0 cursor-pointer touch-none rounded-md outline-none',
+                'hand-card absolute top-0 left-0 rounded-md outline-none',
+                readOnly ? 'cursor-default' : 'cursor-pointer touch-none',
                 'focus-visible:z-20 focus-visible:ring-4 focus-visible:ring-[#9fd8ff]',
                 dragging && 'cursor-grabbing',
               )}
@@ -185,13 +208,24 @@ export function HandView({
                 wildRank={wildRank}
                 width={layout.cardWidth}
                 selected={isSelected}
-                disabled={disabled}
+                play={
+                  place.key === drawnKey
+                    ? 'drawn'
+                    : opening.current.has(place.key) && isWild(card, wildRank)
+                      ? 'wild'
+                      : undefined
+                }
+                playMs={pictureMs}
                 decorative
               />
               {place.key === drawnKey && (
                 <span
                   aria-hidden
-                  className="font-display absolute top-[49%] left-px rounded-r bg-[#9fd8ff] px-1 text-xs leading-4 font-bold text-[#06263d]"
+                  className={cn(
+                    'font-display absolute left-px rounded-r bg-[#9fd8ff] px-1 text-xs leading-4 font-bold text-[#06263d]',
+                    // Below the WILD ribbon's letters rather than over them.
+                    isWild(card, wildRank) ? 'top-[86%]' : 'top-[49%]',
+                  )}
                 >
                   NEW
                 </span>

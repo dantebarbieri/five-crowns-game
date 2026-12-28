@@ -2,4 +2,6 @@ pkg/
 node_modules/
 dist/
 dev-dist/
-gallery-shots/
+shots/
+test-results/
+playwright-report/

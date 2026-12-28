@@ -1,0 +1,153 @@
+import { expect, test } from '@playwright/test';
+import { BOTS, deal, hand, openSave, positionInRound, prepare, takeTurn, YOU } from './helpers';
+
+test('a whole game against bots, then its replay', async ({ page }) => {
+  await prepare(page, 'standard', [YOU, BOTS[0], BOTS[2]]);
+  await deal(page);
+  const again = page.getByRole('button', { name: 'Play again' });
+  const next = page.getByRole('button', { name: /^Deal round/ });
+  const deck = page.getByRole('button', { name: /^Deck/ });
+  for (let i = 0; i < 400 && !(await again.isVisible()); i += 1) {
+    if (await next.isVisible()) await next.click();
+    else if (await deck.and(page.locator(':enabled')).count()) await takeTurn(page);
+    else await page.waitForTimeout(10);
+  }
+  await expect(page.getByRole('heading', { name: /wins?$|share the win/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Watch the replay' }).click();
+  await expect(page.getByRole('heading', { name: 'Replay' })).toBeVisible();
+  await expect(page.getByText(/^Best arrangement/)).toHaveCount(3);
+  await page.getByLabel('See the game as').selectOption({ label: 'You' });
+  await expect(page.getByText(/Best arrangement|The solver would/)).toHaveCount(1);
+  await page.getByRole('button', { name: 'Step forward' }).click();
+  await page.getByRole('button', { name: 'End', exact: true }).click();
+  await expect(page.getByRole('heading', { name: /wins?$|share the win/ })).toBeVisible();
+});
+
+test('dragging rearranges the hand without selecting', async ({ page }) => {
+  await openSave(page, positionInRound('standard', [YOU, BOTS[1]], 4));
+  await expect(hand(page).first()).toBeVisible();
+  const names = () => hand(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-key')));
+  await page.waitForTimeout(700);
+  const before = await names();
+  const from = (await hand(page).first().boundingBox())!;
+  const to = (await hand(page)
+    .nth(before.length - 1)
+    .boundingBox())!;
+  await page.mouse.move(from.x + 15, from.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width - 8, to.y + 30, { steps: 8 });
+  await page.mouse.up();
+  expect(await names()).toEqual([...before.slice(1), before[0]]);
+  await expect(hand(page).and(page.locator('[aria-pressed=true]'))).toHaveCount(0);
+  await hand(page)
+    .first()
+    .click({ position: { x: 12, y: 30 } });
+  await expect(hand(page).and(page.locator('[aria-pressed=true]'))).toHaveCount(1);
+});
+
+test('touch pointers drag a card', async ({ page, browserName, hasTouch }) => {
+  test.skip(!hasTouch, 'phones only');
+  await openSave(page, positionInRound('standard', [YOU, BOTS[1]], 4));
+  const card = hand(page).first();
+  await expect(card).toBeVisible();
+  await expect(card).toHaveCSS('touch-action', 'none');
+  await page.waitForTimeout(700);
+  const names = () => hand(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-key')));
+  const before = await names();
+  const last = (await hand(page)
+    .nth(before.length - 1)
+    .boundingBox())!;
+  // Touch pointers, as a phone sends them. Neither engine can synthesize a real finger drag.
+  await card.evaluate(
+    (el, x) => {
+      const box = el.getBoundingClientRect();
+      const send = (type: string, clientX: number) =>
+        el.dispatchEvent(
+          new PointerEvent(type, {
+            pointerId: 7,
+            pointerType: 'touch',
+            isPrimary: true,
+            button: 0,
+            bubbles: true,
+            clientX,
+            clientY: box.y + 30,
+          }),
+        );
+      el.setPointerCapture = () => {};
+      send('pointerdown', box.x + 15);
+      requestAnimationFrame(() => {
+        send('pointermove', x);
+        requestAnimationFrame(() => send('pointerup', x));
+      });
+    },
+    last.x + last.width - 8,
+  );
+  await expect.poll(names, browserName).toEqual([...before.slice(1), before[0]]);
+});
+
+test('hot seat hides hands until the next person is ready', async ({ page }) => {
+  await prepare(page, 'aunt_janet', [
+    { name: 'Ann', strategy: null },
+    { name: 'Ben', strategy: null },
+  ]);
+  await deal(page);
+  for (let i = 0; i < 2; i += 1) {
+    await expect(page.getByRole('heading', { name: /^Pass the device to/ })).toBeVisible();
+    expect(await page.locator('.hand-card').count()).toBe(0);
+    await page.getByRole('button', { name: /Show my cards$/ }).click();
+    await expect(hand(page)).toHaveCount(3);
+    await takeTurn(page);
+  }
+});
+
+test('seven players under Aunt Janet’s Rules fit a phone', async ({ page }) => {
+  await openSave(page, positionInRound('aunt_janet', [YOU, ...BOTS], 11));
+  await page.getByRole('button', { name: /^Deck/ }).click();
+  await expect(hand(page)).toHaveCount(14);
+  await hand(page)
+    .first()
+    .click({ position: { x: 12, y: 30 } });
+  await expect(page.getByRole('button', { name: /^Discard the/ })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByText('After you')).toBeInViewport();
+  await expect(page.getByText('Before you')).toBeInViewport();
+  const extra = await page.evaluate(() => {
+    const el = document.documentElement;
+    return [el.scrollWidth - el.clientWidth, el.scrollHeight - el.clientHeight];
+  });
+  expect(extra).toEqual([0, 0]);
+});
+
+test('a game survives a reload', async ({ page }) => {
+  await openSave(page, positionInRound('standard', [YOU, BOTS[3]], 1));
+  await page.getByRole('button', { name: /^Deck/ }).click();
+  await expect(hand(page)).toHaveCount(4);
+  const names = () => hand(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-key')).sort());
+  const before = await names();
+  await page.reload();
+  await expect(hand(page)).toHaveCount(4);
+  expect(await names()).toEqual(before);
+});
+
+test('a save from another engine revision asks first', async ({ page }) => {
+  await page.goto('/play');
+  const save = {
+    format: 'five-crowns-save',
+    version: 1,
+    engine_rev: 0,
+    rules: 'standard',
+    seed: 5,
+    seats: [YOU, BOTS[0]],
+    actions: [],
+  };
+  const file = (body: object) => ({
+    name: 'game.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(body)),
+  });
+  await page.getByLabel('Save file').setInputFiles(file(save));
+  await expect(page.getByText(/engine revision 0/)).toBeVisible();
+  await page.getByRole('button', { name: 'Open anyway' }).click();
+  await expect(page.getByRole('link', { name: 'Continue' })).toBeVisible();
+  await page.getByLabel('Save file').setInputFiles(file({ ...save, actions: [{ type: 'continue_to_next_round' }] }));
+  await expect(page.getByRole('heading', { name: 'This save cannot be opened' })).toBeVisible();
+});

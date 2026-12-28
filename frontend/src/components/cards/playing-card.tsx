@@ -11,23 +11,106 @@ const WILD_INK = '#4a2d00';
 
 /** Traditional pip positions, as columns and rows of the middle panel. */
 const PIPS: Record<number, [number, number][]> = {
-  3: [[50, 28], [50, 70], [50, 112]],
-  4: [[38, 28], [62, 28], [38, 112], [62, 112]],
-  5: [[38, 28], [62, 28], [50, 70], [38, 112], [62, 112]],
-  6: [[38, 28], [62, 28], [38, 70], [62, 70], [38, 112], [62, 112]],
-  7: [[38, 28], [62, 28], [50, 49], [38, 70], [62, 70], [38, 112], [62, 112]],
-  8: [[38, 28], [62, 28], [50, 49], [38, 70], [62, 70], [50, 91], [38, 112], [62, 112]],
-  9: [[38, 26], [62, 26], [38, 55], [62, 55], [50, 70], [38, 85], [62, 85], [38, 114], [62, 114]],
+  3: [
+    [50, 28],
+    [50, 70],
+    [50, 112],
+  ],
+  4: [
+    [38, 28],
+    [62, 28],
+    [38, 112],
+    [62, 112],
+  ],
+  5: [
+    [38, 28],
+    [62, 28],
+    [50, 70],
+    [38, 112],
+    [62, 112],
+  ],
+  6: [
+    [38, 28],
+    [62, 28],
+    [38, 70],
+    [62, 70],
+    [38, 112],
+    [62, 112],
+  ],
+  7: [
+    [38, 28],
+    [62, 28],
+    [50, 49],
+    [38, 70],
+    [62, 70],
+    [38, 112],
+    [62, 112],
+  ],
+  8: [
+    [38, 28],
+    [62, 28],
+    [50, 49],
+    [38, 70],
+    [62, 70],
+    [50, 91],
+    [38, 112],
+    [62, 112],
+  ],
+  9: [
+    [38, 26],
+    [62, 26],
+    [38, 55],
+    [62, 55],
+    [50, 70],
+    [38, 85],
+    [62, 85],
+    [38, 114],
+    [62, 114],
+  ],
   10: [
-    [38, 26], [62, 26], [50, 40.5], [38, 55], [62, 55],
-    [38, 85], [62, 85], [50, 99.5], [38, 114], [62, 114],
+    [38, 26],
+    [62, 26],
+    [50, 40.5],
+    [38, 55],
+    [62, 55],
+    [38, 85],
+    [62, 85],
+    [50, 99.5],
+    [38, 114],
+    [62, 114],
   ],
 };
 
 const CROWN = 'M-8 5-10-5.5l5.5 4L0-8.5l4.5 7L10-5.5 8 5Z';
 
+/**
+ * WILD down the edge, in the strip a fan leaves visible. It stays clear of the
+ * pips, so number cards can still be counted.
+ */
+function WildRibbon() {
+  return (
+    <g className="part-ribbon">
+      <path d="M6.5 71h15v58l-7.5-4.5-7.5 4.5Z" fill="#7a4300" />
+      <text
+        x="14"
+        y="97"
+        transform="rotate(-90 14 97)"
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontFamily="'Barlow Condensed', 'Arial Narrow', sans-serif"
+        fontWeight="700"
+        fontSize="15"
+        letterSpacing="1.6"
+        fill="#fff3cf"
+      >
+        WILD
+      </text>
+    </g>
+  );
+}
+
 /** Rank, suit and a crown on wilds. All of it fits the strip left visible in a fan. */
-function Corner({ rank, suit, wild }: { rank: number; suit: Suit; wild: boolean }) {
+function Corner({ rank, suit, wild, simple }: { rank: number; suit: Suit; wild: boolean; simple: boolean }) {
   const color = PALETTES[suit].main;
   return (
     <g>
@@ -49,6 +132,7 @@ function Corner({ rank, suit, wild }: { rank: number; suit: Suit; wild: boolean 
           <path d={CROWN} fill={WILD_INK} transform="translate(14 61) scale(0.82)" />
         </g>
       )}
+      {wild && !simple && <WildRibbon />}
     </g>
   );
 }
@@ -129,28 +213,12 @@ function FaceArt({ code, wild, simple, id }: { code: CardCode; wild: boolean; si
           <SuitMark key={`${x},${y}`} suit={suit} x={x} y={y} size={rank > 8 ? 17 : 19} flip={y > 70} />
         ))}
       {simple && <SuitMark suit={suit} x={60} y={88} size={54} />}
-      {simple ? <Corner {...{ rank, suit, wild }} /> : (
+      {simple ? (
+        <Corner {...{ rank, suit, wild, simple }} />
+      ) : (
         <BothCorners>
-          <Corner {...{ rank, suit, wild }} />
+          <Corner {...{ rank, suit, wild, simple }} />
         </BothCorners>
-      )}
-      {wild && !simple && (
-        <g className="part-ribbon">
-          <path d="M22 61h56l-4.5 9 4.5 9H22l4.5-9Z" fill="#7a4300" />
-          <path d="M22 61h56l-4.5 9 4.5 9H22l4.5-9Z" fill="none" stroke="#fff3cf" strokeWidth="1" />
-          <text
-            x="50.8"
-            y="75.3"
-            textAnchor="middle"
-            fontFamily="'Barlow Condensed', 'Arial Narrow', sans-serif"
-            fontWeight="700"
-            fontSize="15.5"
-            letterSpacing="2"
-            fill="#fff3cf"
-          >
-            WILD
-          </text>
-        </g>
       )}
     </>
   );
@@ -194,7 +262,7 @@ export const PlayingCard = memo(function PlayingCard({
   target,
   disabled,
   play,
-  playMs = 560,
+  playMs = 760,
   decorative,
   className,
   style,
@@ -202,13 +270,12 @@ export const PlayingCard = memo(function PlayingCard({
   const id = useId();
   const face = card === null ? null : parseCard(card);
   const wild = card !== null && (face === null || face.rank === wildRank);
-  const state = [selected && 'selected', target && 'target', disabled && 'disabled']
-    .filter(Boolean)
-    .join(' ');
+  const state = [selected && 'selected', target && 'target', disabled && 'disabled'].filter(Boolean).join(' ');
   return (
     <div
       className={cn('playing-card shrink-0 select-none', className)}
       data-state={state}
+      data-card={card !== null && play ? card : undefined}
       data-play={card !== null && playMs > 0 ? play : undefined}
       style={{ width, '--play-ms': `${playMs}ms`, ...style } as CSSProperties}
       {...(decorative
@@ -228,7 +295,14 @@ export const PlayingCard = memo(function PlayingCard({
           aria-hidden
           className="absolute -top-2.5 left-[34%] !h-5 !w-5 rounded-full bg-[#f0bd4e] shadow"
         >
-          <path d="M4 8.3 7 11.2 12.2 5.2" fill="none" stroke="#3a2500" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+          <path
+            d="M4 8.3 7 11.2 12.2 5.2"
+            fill="none"
+            stroke="#3a2500"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         </svg>
       )}
     </div>

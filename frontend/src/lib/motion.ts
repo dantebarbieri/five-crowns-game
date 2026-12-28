@@ -9,7 +9,7 @@ export function prefersReducedMotion(): boolean {
  * already in its final position, so nothing breaks if the animation is skipped.
  */
 export function flyFrom(el: HTMLElement, from: DOMRect, { delay = 0, duration = 340, turn = 0 } = {}) {
-  if (prefersReducedMotion() || !el.animate) return;
+  if (duration <= 0 || prefersReducedMotion() || !el.animate) return;
   const to = el.getBoundingClientRect();
   if (to.width === 0) return;
   const dx = from.left + from.width / 2 - (to.left + to.width / 2);

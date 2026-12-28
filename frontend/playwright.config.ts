@@ -1,0 +1,16 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// Real browsers against the built app: `pnpm build && pnpm test:e2e`.
+export default defineConfig({
+  testDir: 'e2e',
+  timeout: 60_000,
+  workers: 4,
+  reporter: 'list',
+  use: { baseURL: 'http://localhost:5183', serviceWorkers: 'block' },
+  webServer: { command: 'pnpm preview', url: 'http://localhost:5183', reuseExistingServer: true },
+  projects: [
+    { name: 'iphone-webkit', use: { ...devices['iPhone 13'], viewport: { width: 390, height: 660 } } },
+    { name: 'phone-chromium', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 660 } } },
+    { name: 'desktop-chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } },
+  ],
+});

@@ -1,7 +1,7 @@
 # Design
 
-Status: Milestone 1 (engine, bots, simulator, card visuals). No WASM, app,
-server or ratings yet.
+Status: Milestone 2 (engine, bots, browser app with local play, rules, replays
+and simulator). No server, accounts or bot ratings yet.
 
 ## Rules and sources
 
@@ -147,6 +147,27 @@ Aunt Janet's Rules shorten games for four or more players, but modestly, and
 lengthen them slightly for two. Scores fall more than turns do: an Actuary table of
 seven averages 120 points a player instead of 145.
 
+**How fast a round feels.** Laps of the table before someone goes out, by wild rank,
+with every seat an Actuary and 3,000 games per row:
+
+| | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | J | Q | K | Average |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Standard, 4 players | 0.77 | 1.63 | 3.00 | 1.29 | 1.91 | 2.64 | 1.43 | 1.76 | 2.19 | 1.37 | 1.46 | 1.77 |
+| Aunt Janet, 4 | 0.79 | 1.49 | 2.58 | 1.24 | 1.71 | 2.29 | 1.38 | 1.65 | 1.99 | 1.33 | 1.43 | 1.63 |
+| Standard, 7 | 0.42 | 1.02 | 2.06 | 0.78 | 1.23 | 1.89 | 0.95 | 1.23 | 1.56 | 0.90 | 0.97 | 1.18 |
+| Aunt Janet, 7 | 0.44 | 0.88 | 1.56 | 0.73 | 1.07 | 1.51 | 0.88 | 1.11 | 1.37 | 0.87 | 0.92 | 1.03 |
+
+Average points per player per round, counting the player who went out as zero:
+
+| Every seat | Standard, 4 players | Aunt Janet, 4 | Standard, 7 | Aunt Janet, 7 |
+|---|---|---|---|---|
+| Actuary | 10.42 ± 0.07 | 9.13 ± 0.06 | 13.20 ± 0.06 | 10.88 ± 0.06 |
+| Greedy | 12.58 ± 0.07 | 11.44 ± 0.07 | 15.68 ± 0.06 | 13.46 ± 0.06 |
+| Booker | 11.72 ± 0.08 | 10.55 ± 0.07 | 14.83 ± 0.06 | 12.96 ± 0.06 |
+
+The gain is largest in the slow rounds. With seven players, the round with 5s wild
+reaches its end 24% sooner, and the round with 3s wild no sooner at all.
+
 **Empty decks.** Across 60,000 mixed-table games, one was reshuffled. Same-bot tables
 of seven: Hoarder in 34 of 2,000 standard games and 3 of 2,000 Aunt Janet games,
 Runner in 6 and 0. The other bots never needed it. Four Randoms did in 99% of standard
@@ -154,14 +175,47 @@ games and 71% of Aunt Janet games.
 
 Repeat them with the `arena` and `solver_bench` examples in `five-crowns-core`.
 
+## Browser app
+
+`five-crowns-wasm` passes JSON strings and holds no rules. `lib/engine.ts` is the only
+file that calls it, and every meld, score and legal move the page shows comes from it.
+
+- **Hidden cards.** A local game lives inside WASM. The page asks for one player's view
+  at a time. In a hot-seat game it asks for a spectator's view until the next person
+  taps "Show my cards", so other hands are not in the page at all.
+- **Saves** are a seed, the seats and an action log. They fix every shuffle, so they
+  reveal all hidden cards; the file and the app both say so. **A live online game must
+  never send one.** Opening a save from another `ENGINE_REV` asks first, and a save
+  whose moves are illegal here is refused.
+- **Hints** suggest melds, offer to go out, and warn before a last turn that leaves more
+  points than it must. One setting turns them all off. The game never goes out for a
+  person. Rated online games must keep them off.
+- **Replays** rebuild the game from its log. For each hand they show the solver's best
+  arrangement and, on a discard, its best discard next to the one chosen. "Best" means
+  fewest points left right now, which is not always the best long-term play.
+- **Simulations** run in a worker in 40 ms slices, so pausing is immediate. Each game is
+  one observation, because its seats and rounds are not independent. Comparing rule sets
+  treats the two batches as independent.
+- **Rules lessons** are saves found by the `lesson_fixture` example. A test fails if the
+  engine no longer accepts them; run the example again after raising `ENGINE_REV`.
+
+Turns in WASM, four of the same bot under Aunt Janet's Rules, on an M5 Max:
+
+| Bot | Chromium, microseconds per turn | WebKit |
+|---|---|---|
+| Actuary, Purist | 406, 388 | 426, 399 |
+| Sprinter | 85 | 87 |
+| The rest | 1 to 8 | 1 to 8 |
+
 ## Cards and layout
 
 All art is original SVG in `frontend/src/components/cards`. Nothing is copied from
 the publisher.
 
 - **Suits** differ in shape as well as color.
-- **Wilds** turn to gold paper with a five-color edge, a WILD ribbon, and a crown
-  under the suit. The crown sits in the strip that stays visible in a fan.
+- **Wilds** turn to gold paper with a five-color edge, a crown under the suit, and a
+  WILD ribbon down the edge. All of it stays clear of the pips, so they can be counted,
+  and inside the strip that stays visible in a fan.
 - **Corners** hold rank, suit and crown in the left quarter of the card, so an
   overlapped card is still readable. Below 50 px wide, a card drops its pips for one
   large suit.
@@ -173,10 +227,19 @@ the publisher.
 - **State** never depends on color alone: selected cards rise and get a tick,
   available ones get a dashed outline, and wilds say so.
 
+- **Table.** Opponents sit left to right in turn order, starting with the player after
+  you. "After you" and "Before you" mark the two who matter most, and the current player
+  is outlined and labeled. Seven players and 14 cards fit 390 by 660 without scrolling.
+- **Pick-ups** are listed since your last turn, with the card and whose pile it left, and
+  the card travels to the player who took it.
 - **Pictures move once** when a card is drawn, discarded or turns wild, then rest.
+  Each of the 15 court cards and the joker has its own gesture.
   Art is built from `part-*` groups that CSS animates by `data-play`. Nothing waits for
   the motion, `playMs` shortens or skips it, reduced motion turns it off, and a
   face-down card never gets it, so a hidden draw gives nothing away.
 
-The gallery's hands and tables are engine output, from the `gallery_fixture`
-example. It does not check groups the player makes; that needs the WASM bridge.
+## Tests
+
+`pnpm lint`, `pnpm test` and `pnpm build` need the WASM package, from `pnpm wasm`.
+`pnpm test:e2e` plays the built app in WebKit and Chromium at phone size and in
+Chromium on a desktop. `node scripts/shots.mjs` retakes the review screenshots.

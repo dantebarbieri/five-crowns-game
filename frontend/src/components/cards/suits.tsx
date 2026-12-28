@@ -15,8 +15,7 @@ const star = (() => {
 /** Suit outlines in a 24 by 24 box. Each has its own silhouette. */
 export const SUIT_PATHS: Record<Suit, string> = {
   stars: star,
-  hearts:
-    'M12 22C5 16.2 1.2 12 1.2 7.6A5.6 5.6 0 0 1 12 5.4 5.6 5.6 0 0 1 22.8 7.6C22.8 12 19 16.2 12 22Z',
+  hearts: 'M12 22C5 16.2 1.2 12 1.2 7.6A5.6 5.6 0 0 1 12 5.4 5.6 5.6 0 0 1 22.8 7.6C22.8 12 19 16.2 12 22Z',
   clubs:
     circle(12, 6.2, 4.9) +
     circle(6.1, 13.6, 4.9) +

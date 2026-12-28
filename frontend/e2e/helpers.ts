@@ -1,0 +1,83 @@
+import { readFileSync } from 'node:fs';
+import type { Page } from '@playwright/test';
+import { best_turn, initSync, LocalGame } from '../pkg/five_crowns_wasm.js';
+
+export interface TestSeat {
+  name: string;
+  strategy: string | null;
+}
+
+/** Choose the lineup and speed before the app starts. */
+export async function prepare(page: Page, rules: string, seats: TestSeat[], settings: object = { speed: 'instant' }) {
+  await page.addInitScript(
+    ([setup, options]) => {
+      localStorage.setItem('five-crowns.setup', setup);
+      if (!localStorage.getItem('five-crowns.settings')) localStorage.setItem('five-crowns.settings', options);
+    },
+    [JSON.stringify({ rules, seats }), JSON.stringify(settings)],
+  );
+}
+
+export async function deal(page: Page) {
+  await page.goto('/play');
+  await page.getByRole('button', { name: 'Deal the first round' }).click();
+  await page.waitForURL(/\/play\/.+/);
+}
+
+export const hand = (page: Page) => page.getByRole('group', { name: 'Your hand' }).getByRole('button');
+
+/** Take one full turn the way the hints suggest. */
+export async function takeTurn(page: Page) {
+  await page.getByRole('button', { name: /^Deck/ }).click();
+  await page.getByRole('button', { name: 'Suggest melds' }).click();
+  const goOut = page.getByRole('button', { name: 'Go out', exact: true });
+  const layDown = page.getByRole('button', { name: 'Lay down', exact: true });
+  if (await goOut.isVisible()) await goOut.click();
+  else if (await layDown.isVisible()) await layDown.click();
+  else await page.getByRole('button', { name: /^Discard the/ }).click();
+}
+
+export const BOTS = ['Mia', 'Leo', 'Zoe', 'Max', 'Eva', 'Sam'].map((name, i) => ({
+  name,
+  strategy: ['Warden', 'Actuary', 'Booker', 'Greedy', 'Purist', 'Dumper'][i],
+}));
+export const YOU: TestSeat = { name: 'You', strategy: null };
+
+/**
+ * A save in which seat 0 is about to draw in the given round, played there by the
+ * engine itself, so tests of a position never depend on luck.
+ */
+export function positionInRound(rules: string, seats: TestSeat[], round: number, minTurns = 0): string {
+  initSync({ module: readFileSync(new URL('../pkg/five_crowns_wasm_bg.wasm', import.meta.url)) });
+  for (let seed = 1; ; seed += 1) {
+    const game = new LocalGame(JSON.stringify({ rules, seats, seed }));
+    for (;;) {
+      if (game.bot_act()) continue;
+      const view = JSON.parse(game.view(0));
+      if (view.phase === 'game_over' || view.round + 1 > round) break;
+      if (view.phase === 'round_over') {
+        game.act('{"type":"continue_to_next_round"}');
+        continue;
+      }
+      if (view.phase === 'draw') {
+        if (view.round + 1 === round && !view.final_turn && view.turns.length >= minTurns) return game.save();
+        game.act('{"type":"draw_from_deck"}');
+        continue;
+      }
+      const { discard, layout } = JSON.parse(best_turn(JSON.stringify(view.hand), view.wild_rank));
+      const melds = layout.melds.map((m: { cards: string[] }) => m.cards);
+      const type = view.final_turn ? 'lay_down' : layout.points === 0 ? 'go_out' : 'discard';
+      game.act(JSON.stringify(type === 'discard' ? { type, card: discard } : { type, discard, melds }));
+    }
+    game.free();
+  }
+}
+
+export async function openSave(page: Page, text: string) {
+  await page.goto('/play');
+  await page
+    .getByLabel('Save file')
+    .setInputFiles({ name: 'game.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+  await page.getByRole('link', { name: 'Continue', exact: true }).first().click();
+  await page.waitForURL(/\/play\/.+/);
+}

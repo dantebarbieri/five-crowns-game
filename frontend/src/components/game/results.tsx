@@ -1,0 +1,115 @@
+import { Crown } from 'lucide-react';
+import { MeldCards } from '@/components/cards/table-view';
+import { PlayingCard } from '@/components/cards/playing-card';
+import { meldName, rankLabel } from '@/lib/cards';
+import { cn } from '@/lib/utils';
+import type { GameView } from '@/types';
+
+function listNames(names: string[]): string {
+  return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+/** Everyone's hand from the round just scored. */
+export function RoundResults({ view }: { view: GameView }) {
+  if (!view.results) return null;
+  const order = view.results
+    .map((result, player) => ({ result, player }))
+    .sort((a, b) => a.result.points - b.result.points);
+  return (
+    <div className="space-y-3 text-felt-foreground">
+      <h2 className="font-display text-2xl font-bold">
+        {view.phase === 'game_over'
+          ? `${listNames(view.winners.map((w) => view.player_names[w]))} ${view.winners.length > 1 ? 'share the win' : 'wins'}`
+          : `Round ${view.round + 1} is over`}
+      </h2>
+      <p className="text-sm">
+        {view.went_out === null
+          ? 'Nobody went out within 100 laps, so everyone took a last turn.'
+          : `${view.player_names[view.went_out]} went out. Cards left over count against you.`}
+      </p>
+      <ul className="grid gap-2 lg:grid-cols-2">
+        {order.map(({ result, player }) => (
+          <li key={player} className="rounded-lg bg-black/15 p-2.5">
+            <p className="mb-2 flex items-baseline justify-between gap-2">
+              <span className="truncate font-semibold">{view.player_names[player]}</span>
+              <span className="font-display shrink-0 text-lg leading-5 font-bold">
+                {result.points === 0 ? '0 points' : `+${result.points} points`}
+              </span>
+            </p>
+            <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+              {result.melds.map((meld, i) => (
+                <figure key={i}>
+                  <MeldCards cards={meld.cards} wildRank={view.wild_rank} width={40} />
+                  <figcaption className="font-display mt-0.5 text-sm text-felt-muted">{meldName(meld)}</figcaption>
+                </figure>
+              ))}
+              {result.leftover.length > 0 && (
+                <figure>
+                  <div className="flex gap-1 rounded-md outline-2 outline-offset-2 outline-dashed outline-[#e8a196]">
+                    {result.leftover.map((card, i) => (
+                      <PlayingCard key={i} card={card} wildRank={view.wild_rank} width={36} />
+                    ))}
+                  </div>
+                  <figcaption className="font-display mt-1 text-sm text-felt-muted">Left over</figcaption>
+                </figure>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Points per round and running totals. Lowest total wins. */
+export function ScoreSheet({ view }: { view: GameView }) {
+  const best = Math.min(...view.totals);
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-max text-sm tabular-nums">
+        <caption className="sr-only">Points by round. The lowest total wins.</caption>
+        <thead>
+          <tr className="border-b text-left">
+            <th scope="col" className="py-1.5 pr-3 font-medium">
+              Wild
+            </th>
+            {view.player_names.map((name, i) => (
+              <th key={i} scope="col" className="max-w-24 truncate px-2 py-1.5 text-right font-medium">
+                {name}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {view.round_points.map((points, round) => (
+            <tr key={round} className="border-b border-border/60">
+              <th scope="row" className="py-1 pr-3 text-left font-normal">
+                {rankLabel(round + 3)}
+              </th>
+              {points.map((p, i) => (
+                <td key={i} className={cn('px-2 py-1 text-right', p === 0 && 'font-semibold text-primary')}>
+                  {p}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr className="font-semibold">
+            <th scope="row" className="py-1.5 pr-3 text-left">
+              Total
+            </th>
+            {view.totals.map((total, i) => (
+              <td key={i} className="px-2 py-1.5 text-right">
+                {total === best && view.round_points.length > 0 && (
+                  <Crown aria-label="Lowest" className="mr-1 inline size-3.5 text-primary" />
+                )}
+                {total}
+              </td>
+            ))}
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+  );
+}

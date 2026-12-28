@@ -1,4 +1,4 @@
-import type { CardCode, Layout } from '@/types';
+import type { CardCode, Layout, Meld } from '@/types';
 import { compareCards, meldName, type SortOrder } from '@/lib/cards';
 
 /** A card in the hand. `key` is local to this screen and tells copies apart. */
@@ -12,6 +12,8 @@ export interface HandGroup {
   /** Null for the loose cards, which are always the last group. */
   label: string | null;
   cards: HandCard[];
+  /** False when the engine does not accept the group as a meld. */
+  valid?: boolean;
 }
 
 export type Hand = HandGroup[];
@@ -31,6 +33,50 @@ export function handFromCards(cards: CardCode[]): Hand {
       }),
     },
   ];
+}
+
+/** Keep the player's arrangement when cards come and go. New cards join the loose ones. */
+export function updateHand(hand: Hand, cards: CardCode[]): Hand {
+  const wanted = [...cards];
+  const kept = hand.map((group) => ({
+    ...group,
+    cards: group.cards.filter(({ card }) => {
+      const at = wanted.indexOf(card);
+      if (at >= 0) wanted.splice(at, 1);
+      return at >= 0;
+    }),
+  }));
+  const used = new Set(kept.flatMap((g) => g.cards.map((c) => c.key)));
+  const added = wanted.map((card) => {
+    let copy = 1;
+    while (used.has(`${card}#${copy}`)) copy += 1;
+    const key = `${card}#${copy}`;
+    used.add(key);
+    return { key, card };
+  });
+  return tidy(kept.map((g) => (g.id === LOOSE ? { ...g, cards: [...g.cards, ...added] } : g)));
+}
+
+export function removeCard(hand: Hand, key: string): Hand {
+  return tidy(hand.map((g) => ({ ...g, cards: g.cards.filter((c) => c.key !== key) })));
+}
+
+/** The hand as the engine wants it: loose cards, and the player's groups. */
+export function splitHand(hand: Hand): { loose: CardCode[]; groups: CardCode[][] } {
+  const codes = (g: HandGroup) => g.cards.map((c) => c.card);
+  return {
+    loose: hand.filter((g) => g.id === LOOSE).flatMap(codes),
+    groups: hand.filter((g) => g.id !== LOOSE).map(codes),
+  };
+}
+
+/** Name each group after the meld the engine found in it. */
+export function labelGroups(hand: Hand, melds: (Meld | null)[]): Hand {
+  return hand.map((group, i) => {
+    if (group.id === LOOSE) return group;
+    const meld = melds[i];
+    return { ...group, label: meld ? meldName(meld) : 'Not a meld yet', valid: meld !== null };
+  });
 }
 
 export function allCards(hand: Hand): HandCard[] {
@@ -63,9 +109,7 @@ export function applyLayout(hand: Hand, layout: Layout): Hand {
 export function sortLoose(hand: Hand, order: SortOrder, wildRank: number): Hand {
   const compare = compareCards(order, wildRank);
   return hand.map((group) =>
-    group.id === LOOSE
-      ? { ...group, cards: [...group.cards].sort((a, b) => compare(a.card, b.card)) }
-      : group,
+    group.id === LOOSE ? { ...group, cards: [...group.cards].sort((a, b) => compare(a.card, b.card)) } : group,
   );
 }
 
@@ -82,9 +126,7 @@ export function groupCards(hand: Hand, keys: ReadonlySet<string>): Hand {
 export function ungroupCards(hand: Hand, keys: ReadonlySet<string>): Hand {
   const picked = allCards(hand).filter((c) => keys.has(c.key));
   const rest = hand.map((g) => ({ ...g, cards: g.cards.filter((c) => !keys.has(c.key)) }));
-  return tidy(
-    rest.map((g) => (g.id === LOOSE ? { ...g, cards: [...g.cards, ...picked] } : g)),
-  );
+  return tidy(rest.map((g) => (g.id === LOOSE ? { ...g, cards: [...g.cards, ...picked] } : g)));
 }
 
 /** Move a card so it ends up at `index` in `groupId`, counted without it. */
@@ -98,7 +140,14 @@ export function moveCard(hand: Hand, key: string, groupId: string, index: number
       // A solver label no longer describes a group the player has changed.
       const changed =
         group.id !== LOOSE &&
-        cards.map((c) => c.key).sort().join() !== group.cards.map((c) => c.key).sort().join();
+        cards
+          .map((c) => c.key)
+          .sort()
+          .join() !==
+          group.cards
+            .map((c) => c.key)
+            .sort()
+            .join();
       return { ...group, cards, label: changed ? 'Your group' : group.label };
     }),
   );
@@ -127,6 +176,7 @@ export interface Placement {
 export interface Bracket {
   groupId: string;
   label: string | null;
+  valid: boolean;
   x: number;
   y: number;
   width: number;
@@ -150,6 +200,8 @@ const MIN_STEP = 40;
 const GROUP_GAP = 14;
 const LIFT = 16;
 const LABEL_HEIGHT = 20;
+/** Room at each side for the tilted end cards of a fan. */
+const FAN_MARGIN = 9;
 
 interface Row {
   cards: { key: string; groupId: string }[];
@@ -198,7 +250,8 @@ export function layoutHand(hand: Hand, width: number, maxCardWidth = 96): HandLa
       cardWidth + 6,
       ...rows.map(
         (row) =>
-          (width - cardWidth - gapsIn(row) * GROUP_GAP) / Math.max(row.cards.length - 1, 1),
+          (width - (n === 1 && !labeled ? 2 * FAN_MARGIN : 0) - cardWidth - gapsIn(row) * GROUP_GAP) /
+          Math.max(row.cards.length - 1, 1),
       ),
     );
     best = { rows, step, cardWidth };
@@ -230,8 +283,16 @@ export function layoutHand(hand: Hand, width: number, maxCardWidth = 96): HandLa
       if (last && i > 0 && last.groupId === card.groupId) {
         last.width = x + visible - last.x;
       } else {
-        const label = hand.find((g) => g.id === card.groupId)?.label ?? null;
-        brackets.push({ groupId: card.groupId, label, x, y: y - LABEL_HEIGHT, width: visible, z: cards.length - 1 });
+        const group = hand.find((g) => g.id === card.groupId);
+        brackets.push({
+          groupId: card.groupId,
+          label: group?.label ?? null,
+          valid: group?.valid ?? true,
+          x,
+          y: y - LABEL_HEIGHT,
+          width: visible,
+          z: cards.length - 1,
+        });
       }
     });
   });
@@ -241,8 +302,7 @@ export function layoutHand(hand: Hand, width: number, maxCardWidth = 96): HandLa
     step,
     rows: rows.length,
     width,
-    height:
-      LIFT + (labeled ? LABEL_HEIGHT : 0) + (rows.length - 1) * rowStep + cardHeight + (fan ? 18 : 4),
+    height: LIFT + (labeled ? LABEL_HEIGHT : 0) + (rows.length - 1) * rowStep + cardHeight + (fan ? 18 : 4),
     cards,
     brackets: brackets.filter((b) => b.label !== null),
   };

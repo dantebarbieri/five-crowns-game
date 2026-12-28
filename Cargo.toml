@@ -1,5 +1,5 @@
 [workspace]
-members = ["five-crowns-core"]
+members = ["five-crowns-core", "five-crowns-wasm"]
 resolver = "3"
 
 [profile.release]

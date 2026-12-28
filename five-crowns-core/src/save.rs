@@ -14,6 +14,9 @@ use crate::strategies::strategy_by_name;
 
 pub const SAVE_FORMAT: &str = "five-crowns-save";
 pub const SAVE_VERSION: u32 = 1;
+/// Written into every save, for anyone who opens the file.
+pub const SAVE_NOTICE: &str =
+    "This file reveals every hidden card. Do not open it if you are still playing this game.";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Seat {
@@ -25,6 +28,8 @@ pub struct Seat {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedGame {
     pub format: String,
+    #[serde(default)]
+    pub notice: String,
     pub version: u32,
     pub engine_rev: u32,
     pub rules: String,
@@ -39,6 +44,7 @@ impl SavedGame {
     pub fn new(rules: &str, seed: u64, seats: Vec<Seat>, actions: Vec<PlayerAction>) -> Self {
         SavedGame {
             format: SAVE_FORMAT.into(),
+            notice: SAVE_NOTICE.into(),
             version: SAVE_VERSION,
             engine_rev: ENGINE_REV,
             rules: rules.into(),

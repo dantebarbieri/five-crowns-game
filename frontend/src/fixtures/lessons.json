@@ -1,0 +1,383 @@
+{
+  "aunt_janet": {
+    "actions": [],
+    "engine_rev": 1,
+    "format": "five-crowns-save",
+    "notice": "This file reveals every hidden card. Do not open it if you are still playing this game.",
+    "rules": "aunt_janet",
+    "seats": [
+      {
+        "name": "You",
+        "strategy": null
+      },
+      {
+        "name": "Mia",
+        "strategy": "Greedy"
+      },
+      {
+        "name": "Leo",
+        "strategy": "Dumper"
+      },
+      {
+        "name": "Zoe",
+        "strategy": "Booker"
+      }
+    ],
+    "seed": 20671,
+    "version": 1
+  },
+  "go_out": {
+    "actions": [],
+    "engine_rev": 1,
+    "format": "five-crowns-save",
+    "notice": "This file reveals every hidden card. Do not open it if you are still playing this game.",
+    "rules": "standard",
+    "seats": [
+      {
+        "name": "You",
+        "strategy": null
+      },
+      {
+        "name": "Mia",
+        "strategy": "Greedy"
+      },
+      {
+        "name": "Leo",
+        "strategy": "Dumper"
+      }
+    ],
+    "seed": 162,
+    "version": 1
+  },
+  "last_turn": {
+    "actions": [
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "card": "KC",
+        "type": "discard"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "card": "K*",
+        "type": "discard"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "card": "QH",
+        "type": "discard"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "card": "QC",
+        "type": "discard"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "discard": "9C",
+        "melds": [
+          [
+            "8D",
+            "Joker",
+            "10D"
+          ]
+        ],
+        "type": "go_out"
+      },
+      {
+        "pile": 0,
+        "type": "draw_from_pile"
+      },
+      {
+        "discard": "10H",
+        "melds": [],
+        "type": "lay_down"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "discard": "9S",
+        "melds": [],
+        "type": "lay_down"
+      },
+      {
+        "type": "continue_to_next_round"
+      },
+      {
+        "pile": 0,
+        "type": "draw_from_pile"
+      },
+      {
+        "card": "Joker",
+        "type": "discard"
+      },
+      {
+        "pile": 0,
+        "type": "draw_from_pile"
+      },
+      {
+        "card": "Q*",
+        "type": "discard"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "card": "QD",
+        "type": "discard"
+      },
+      {
+        "pile": 0,
+        "type": "draw_from_pile"
+      },
+      {
+        "card": "KH",
+        "type": "discard"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "card": "9*",
+        "type": "discard"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "card": "JH",
+        "type": "discard"
+      },
+      {
+        "pile": 0,
+        "type": "draw_from_pile"
+      },
+      {
+        "card": "QC",
+        "type": "discard"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "card": "5*",
+        "type": "discard"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "card": "3C",
+        "type": "discard"
+      },
+      {
+        "pile": 0,
+        "type": "draw_from_pile"
+      },
+      {
+        "card": "QD",
+        "type": "discard"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "card": "7*",
+        "type": "discard"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "card": "10H",
+        "type": "discard"
+      },
+      {
+        "pile": 0,
+        "type": "draw_from_pile"
+      },
+      {
+        "card": "JH",
+        "type": "discard"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "discard": "5D",
+        "melds": [
+          [
+            "7S",
+            "8S",
+            "Joker",
+            "4H"
+          ]
+        ],
+        "type": "go_out"
+      },
+      {
+        "pile": 0,
+        "type": "draw_from_pile"
+      },
+      {
+        "discard": "3*",
+        "melds": [
+          [
+            "5*",
+            "5C",
+            "5D",
+            "Joker"
+          ]
+        ],
+        "type": "lay_down"
+      },
+      {
+        "pile": 0,
+        "type": "draw_from_pile"
+      },
+      {
+        "discard": "10*",
+        "melds": [],
+        "type": "lay_down"
+      },
+      {
+        "type": "continue_to_next_round"
+      },
+      {
+        "pile": 0,
+        "type": "draw_from_pile"
+      },
+      {
+        "card": "7H",
+        "type": "discard"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "card": "Joker",
+        "type": "discard"
+      },
+      {
+        "pile": 0,
+        "type": "draw_from_pile"
+      },
+      {
+        "card": "KS",
+        "type": "discard"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "card": "JH",
+        "type": "discard"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "card": "KC",
+        "type": "discard"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "card": "10C",
+        "type": "discard"
+      },
+      {
+        "pile": 0,
+        "type": "draw_from_pile"
+      },
+      {
+        "discard": "3C",
+        "melds": [
+          [
+            "5C",
+            "10C",
+            "JC",
+            "QC",
+            "5D"
+          ]
+        ],
+        "type": "go_out"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "discard": "QH",
+        "melds": [],
+        "type": "lay_down"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "discard": "6H",
+        "melds": [
+          [
+            "JC",
+            "JD",
+            "Joker"
+          ]
+        ],
+        "type": "lay_down"
+      },
+      {
+        "type": "continue_to_next_round"
+      },
+      {
+        "type": "draw_from_deck"
+      },
+      {
+        "discard": "QC",
+        "melds": [
+          [
+            "9H",
+            "6C",
+            "JH"
+          ],
+          [
+            "3C",
+            "3D",
+            "3D"
+          ]
+        ],
+        "type": "go_out"
+      }
+    ],
+    "engine_rev": 1,
+    "format": "five-crowns-save",
+    "notice": "This file reveals every hidden card. Do not open it if you are still playing this game.",
+    "rules": "standard",
+    "seats": [
+      {
+        "name": "You",
+        "strategy": null
+      },
+      {
+        "name": "Mia",
+        "strategy": "Greedy"
+      },
+      {
+        "name": "Leo",
+        "strategy": "Dumper"
+      }
+    ],
+    "seed": 8,
+    "version": 1
+  }
+}

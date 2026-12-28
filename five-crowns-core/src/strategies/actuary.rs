@@ -1,6 +1,6 @@
 use rand::Rng;
 
-use super::common::{Trial, danger, deck_or_any, ranked_discards, unseen_faces};
+use super::common::{Trial, danger, deck_or_any, ranked_discards, stalled, unseen_faces};
 use crate::card::Card;
 use crate::solver::{deadwood_after_discard, discard_options};
 use crate::strategy::{Complexity, DrawSource, Strategy, StrategyDescription, StrategyView};
@@ -115,8 +115,8 @@ impl Strategy for Actuary {
     }
 
     fn choose_draw(&self, view: &StrategyView, _rng: &mut dyn Rng) -> DrawSource {
-        if view.drawable.is_empty() {
-            return DrawSource::Deck;
+        if view.drawable.is_empty() || (!view.final_turn && stalled(view)) {
+            return deck_or_any(view);
         }
         let unseen = unseen_faces(view);
         let mut hand = Trial::new(view.hand);

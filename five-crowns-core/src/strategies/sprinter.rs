@@ -1,6 +1,6 @@
 use rand::Rng;
 
-use super::common::{Trial, deck_or_any, ranked_discards, unseen_faces};
+use super::common::{Trial, deck_or_any, ranked_discards, stalled, unseen_faces};
 use crate::card::Card;
 use crate::solver::{loose_cards, loose_cards_after_discard};
 use crate::strategy::{Complexity, DrawSource, Strategy, StrategyDescription, StrategyView};
@@ -49,6 +49,9 @@ impl Strategy for Sprinter {
     }
 
     fn choose_draw(&self, view: &StrategyView, _rng: &mut dyn Rng) -> DrawSource {
+        if stalled(view) {
+            return deck_or_any(view);
+        }
         let mut hand = Trial::new(view.hand);
         let now = loose_cards(view.hand, view.wild_rank);
         let best = view

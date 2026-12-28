@@ -526,3 +526,29 @@ fn bots_never_miss_a_finished_hand() {
         }
     }
 }
+
+#[test]
+fn bots_other_than_random_never_reach_the_lap_limit() {
+    for rules in RULES_IDS {
+        for strategy in strategies_for(rules) {
+            let name = strategy.name();
+            if name == "Random" {
+                continue;
+            }
+            for players in [2, 4] {
+                let games = Simulator::new(SimulatorConfig {
+                    rules: rules.into(),
+                    strategies: vec![name.into(); players],
+                    num_games: 20,
+                    base_seed: 900,
+                })
+                .unwrap()
+                .run()
+                .unwrap();
+                for game in games {
+                    assert_eq!(game.rounds_closed_by_lap_limit, 0, "{name}, {rules}");
+                }
+            }
+        }
+    }
+}

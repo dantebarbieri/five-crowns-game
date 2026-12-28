@@ -69,6 +69,18 @@ pub fn deck_or_any(view: &StrategyView) -> DrawSource {
     }
 }
 
+/// Nobody has touched the deck for three laps: players are trading the same
+/// face-up cards. Every bot but Random then draws from the deck unless a pile
+/// lets it go out, which brings in new cards and keeps rounds finite.
+pub fn stalled(view: &StrategyView) -> bool {
+    let span = 3 * view.num_players;
+    view.turns.len() >= span
+        && view.turns[view.turns.len() - span..]
+            .iter()
+            .all(|t| t.source != DrawSource::Deck)
+        && best_pile(view).is_none_or(|(_, _, score)| score > 0)
+}
+
 /// How well `card` could work with `others`: shared ranks, and same-suit cards
 /// close enough for a run.
 pub fn affinity(card: Card, others: &[Card], wild_rank: u8) -> f64 {

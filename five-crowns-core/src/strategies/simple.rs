@@ -1,8 +1,8 @@
 use rand::{Rng, RngExt};
 
-use super::common::{best_pile, deck_or_any, ranked_discards};
+use super::common::{best_pile, deck_or_any, ranked_discards, stalled};
 use crate::card::Card;
-use crate::solver::{best_layout, deadwood};
+use crate::solver::{best_layout, deadwood, deadwood_after_discard};
 use crate::strategy::{Complexity, DrawSource, Strategy, StrategyDescription, StrategyView};
 
 /// Uniformly random draws and discards.
@@ -72,6 +72,9 @@ impl Strategy for Dumper {
     }
 
     fn choose_draw(&self, view: &StrategyView, _rng: &mut dyn Rng) -> DrawSource {
+        if stalled(view) {
+            return deck_or_any(view);
+        }
         // A card that melds costs nothing to hold.
         let now = deadwood(view.hand, view.wild_rank);
         let melds = view.drawable.iter().find(|&&pile| {
@@ -79,6 +82,7 @@ impl Strategy for Dumper {
                 let mut hand = view.hand.to_vec();
                 hand.push(top);
                 deadwood(&hand, view.wild_rank) <= now
+                    && deadwood_after_discard(&hand, view.wild_rank) < now
             })
         });
         match melds {
@@ -129,6 +133,9 @@ impl Strategy for Hoarder {
     }
 
     fn choose_draw(&self, view: &StrategyView, _rng: &mut dyn Rng) -> DrawSource {
+        if stalled(view) {
+            return deck_or_any(view);
+        }
         let wild = view.drawable.iter().copied().find(|&pile| {
             view.pile_top(pile)
                 .is_some_and(|c| c.is_wild(view.wild_rank))

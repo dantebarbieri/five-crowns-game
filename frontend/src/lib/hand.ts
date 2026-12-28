@@ -1,0 +1,267 @@
+import type { CardCode, Layout } from '@/types';
+import { compareCards, meldName, type SortOrder } from '@/lib/cards';
+
+/** A card in the hand. `key` is local to this screen and tells copies apart. */
+export interface HandCard {
+  key: string;
+  card: CardCode;
+}
+
+export interface HandGroup {
+  id: string;
+  /** Null for the loose cards, which are always the last group. */
+  label: string | null;
+  cards: HandCard[];
+}
+
+export type Hand = HandGroup[];
+
+export const LOOSE = 'loose';
+
+export function handFromCards(cards: CardCode[]): Hand {
+  const seen = new Map<string, number>();
+  return [
+    {
+      id: LOOSE,
+      label: null,
+      cards: cards.map((card) => {
+        const copy = (seen.get(card) ?? 0) + 1;
+        seen.set(card, copy);
+        return { key: `${card}#${copy}`, card };
+      }),
+    },
+  ];
+}
+
+export function allCards(hand: Hand): HandCard[] {
+  return hand.flatMap((group) => group.cards);
+}
+
+function tidy(hand: Hand): Hand {
+  const melds = hand.filter((g) => g.id !== LOOSE && g.cards.length > 0);
+  const loose = hand.find((g) => g.id === LOOSE);
+  return [...melds, loose ?? { id: LOOSE, label: null, cards: [] }];
+}
+
+/** Arrange the hand the way the engine's solver laid it out. */
+export function applyLayout(hand: Hand, layout: Layout): Hand {
+  const pool = allCards(hand);
+  const take = (card: CardCode) => {
+    const at = pool.findIndex((c) => c.card === card);
+    if (at < 0) throw new Error(`${card} is not in this hand`);
+    return pool.splice(at, 1)[0];
+  };
+  const melds = layout.melds.map((meld, i) => ({
+    id: `meld-${i}`,
+    label: meldName(meld),
+    cards: meld.cards.map(take),
+  }));
+  return tidy([...melds, { id: LOOSE, label: null, cards: layout.leftover.map(take) }]);
+}
+
+/** Sort loose cards. Groups the player made are left alone. */
+export function sortLoose(hand: Hand, order: SortOrder, wildRank: number): Hand {
+  const compare = compareCards(order, wildRank);
+  return hand.map((group) =>
+    group.id === LOOSE
+      ? { ...group, cards: [...group.cards].sort((a, b) => compare(a.card, b.card)) }
+      : group,
+  );
+}
+
+export function groupCards(hand: Hand, keys: ReadonlySet<string>): Hand {
+  const picked = allCards(hand).filter((c) => keys.has(c.key));
+  if (picked.length === 0) return hand;
+  const used = new Set(hand.map((g) => g.id));
+  let n = 0;
+  while (used.has(`group-${n}`)) n += 1;
+  const rest = hand.map((g) => ({ ...g, cards: g.cards.filter((c) => !keys.has(c.key)) }));
+  return tidy([...rest, { id: `group-${n}`, label: 'Your group', cards: picked }]);
+}
+
+export function ungroupCards(hand: Hand, keys: ReadonlySet<string>): Hand {
+  const picked = allCards(hand).filter((c) => keys.has(c.key));
+  const rest = hand.map((g) => ({ ...g, cards: g.cards.filter((c) => !keys.has(c.key)) }));
+  return tidy(
+    rest.map((g) => (g.id === LOOSE ? { ...g, cards: [...g.cards, ...picked] } : g)),
+  );
+}
+
+/** Move a card so it ends up at `index` in `groupId`, counted without it. */
+export function moveCard(hand: Hand, key: string, groupId: string, index: number): Hand {
+  const card = allCards(hand).find((c) => c.key === key);
+  if (!card || !hand.some((g) => g.id === groupId)) return hand;
+  return tidy(
+    hand.map((group) => {
+      const cards = group.cards.filter((c) => c.key !== key);
+      if (group.id === groupId) cards.splice(index, 0, card);
+      // A solver label no longer describes a group the player has changed.
+      const changed =
+        group.id !== LOOSE &&
+        cards.map((c) => c.key).sort().join() !== group.cards.map((c) => c.key).sort().join();
+      return { ...group, cards, label: changed ? 'Your group' : group.label };
+    }),
+  );
+}
+
+/** Step a card one place left or right, crossing into the next group at an edge. */
+export function nudgeCard(hand: Hand, key: string, step: -1 | 1): Hand {
+  const at = hand.findIndex((g) => g.cards.some((c) => c.key === key));
+  if (at < 0) return hand;
+  const group = hand[at];
+  const index = group.cards.findIndex((c) => c.key === key) + step;
+  if (index >= 0 && index < group.cards.length) return moveCard(hand, key, group.id, index);
+  const next = hand[at + step];
+  return next ? moveCard(hand, key, next.id, step === 1 ? 0 : next.cards.length) : hand;
+}
+
+export interface Placement {
+  key: string;
+  groupId: string;
+  x: number;
+  y: number;
+  row: number;
+  angle: number;
+}
+
+export interface Bracket {
+  groupId: string;
+  label: string | null;
+  x: number;
+  y: number;
+  width: number;
+}
+
+export interface HandLayout {
+  cardWidth: number;
+  cardHeight: number;
+  step: number;
+  rows: number;
+  width: number;
+  height: number;
+  cards: Placement[];
+  brackets: Bracket[];
+}
+
+/** Narrowest strip of a card that is still comfortable to tap and read. */
+const MIN_STEP = 40;
+const GROUP_GAP = 14;
+const LIFT = 16;
+const LABEL_HEIGHT = 20;
+
+interface Row {
+  cards: { key: string; groupId: string }[];
+}
+
+/**
+ * Split the hand over rows of similar length, at a group boundary when one is
+ * close to the even split.
+ */
+function splitRows(hand: Hand, rows: number): Row[] {
+  const cards = hand.flatMap((g) => g.cards.map((c) => ({ key: c.key, groupId: g.id })));
+  const result: Row[] = [];
+  let start = 0;
+  for (let row = 0; row < rows; row += 1) {
+    const left = cards.length - start;
+    const even = Math.ceil(left / (rows - row));
+    let end = start + even;
+    if (row < rows - 1) {
+      const isBoundary = (i: number) => i < cards.length && cards[i].groupId !== cards[i - 1].groupId;
+      const near = [0, 1, -1].map((d) => start + even + d).find((i) => i > start && isBoundary(i));
+      end = near ?? end;
+    }
+    result.push({ cards: cards.slice(start, end) });
+    start = end;
+  }
+  return result;
+}
+
+function gapsIn(row: Row): number {
+  return row.cards.filter((c, i) => i > 0 && c.groupId !== row.cards[i - 1].groupId).length;
+}
+
+/**
+ * Place every card for a container width: one gently fanned row when each card
+ * can show a finger-wide strip, otherwise two (or more) straight rows.
+ */
+export function layoutHand(hand: Hand, width: number, maxCardWidth = 96): HandLayout {
+  const count = allCards(hand).length;
+  const labeled = hand.some((g) => g.label !== null);
+  const rowGap = labeled ? LABEL_HEIGHT : 6;
+  let best: { rows: Row[]; step: number; cardWidth: number } | null = null;
+  for (let n = 1; n <= 3; n += 1) {
+    const cardWidth = Math.min(maxCardWidth, n === 1 ? width / 4.2 : width / 5.2);
+    const rows = splitRows(hand, n);
+    const step = Math.min(
+      cardWidth + 6,
+      ...rows.map(
+        (row) =>
+          (width - cardWidth - gapsIn(row) * GROUP_GAP) / Math.max(row.cards.length - 1, 1),
+      ),
+    );
+    best = { rows, step, cardWidth };
+    if (step >= MIN_STEP || count <= n) break;
+  }
+  const { rows, step, cardWidth } = best!;
+  const cardHeight = cardWidth * 1.4;
+  // Rows below cover the lower part of the row above, never its corner.
+  const rowStep = cardHeight * (labeled ? 0.72 : 0.62) + rowGap;
+  const fan = rows.length === 1 && !labeled && count > 2;
+
+  const cards: Placement[] = [];
+  const brackets: Bracket[] = [];
+  rows.forEach((row, r) => {
+    const used = cardWidth + step * (row.cards.length - 1) + gapsIn(row) * GROUP_GAP;
+    let x = Math.max((width - used) / 2, 0);
+    const y = LIFT + (labeled ? LABEL_HEIGHT : 0) + r * rowStep;
+    row.cards.forEach((card, i) => {
+      if (i > 0) {
+        x += step + (card.groupId !== row.cards[i - 1].groupId ? GROUP_GAP : 0);
+      }
+      const offset = row.cards.length > 1 ? (i / (row.cards.length - 1)) * 2 - 1 : 0;
+      const angle = fan ? offset * Math.min(count, 9) * 0.9 : 0;
+      const sag = fan ? offset * offset * Math.min(count, 9) * 1.6 : 0;
+      cards.push({ ...card, x, y: y + sag, row: r, angle });
+      const last = brackets.at(-1);
+      const next = row.cards[i + 1];
+      const visible = next ? step - (next.groupId === card.groupId ? 0 : 4) : cardWidth;
+      if (last && i > 0 && last.groupId === card.groupId) {
+        last.width = x + visible - last.x;
+      } else {
+        const label = hand.find((g) => g.id === card.groupId)?.label ?? null;
+        brackets.push({ groupId: card.groupId, label, x, y: y - LABEL_HEIGHT, width: visible });
+      }
+    });
+  });
+  return {
+    cardWidth,
+    cardHeight,
+    step,
+    rows: rows.length,
+    width,
+    height:
+      LIFT + (labeled ? LABEL_HEIGHT : 0) + (rows.length - 1) * rowStep + cardHeight + (fan ? 18 : 4),
+    cards,
+    brackets: brackets.filter((b) => b.label !== null),
+  };
+}
+
+/** Where a dragged card would land: the slot whose card is nearest the pointer. */
+export function dropTarget(
+  hand: Hand,
+  layout: HandLayout,
+  key: string,
+  x: number,
+  y: number,
+): { groupId: string; index: number } | null {
+  const others = layout.cards.filter((c) => c.key !== key);
+  if (others.length === 0) return null;
+  const rowHeight = layout.rows > 1 ? layout.cards.at(-1)!.y / layout.rows : 1;
+  const distance = (c: Placement) =>
+    Math.abs(x - (c.x + layout.step / 2)) + Math.abs(y - (c.y + layout.cardHeight / 3)) * (rowHeight > 1 ? 2 : 0);
+  const nearest = others.reduce((a, b) => (distance(b) < distance(a) ? b : a));
+  const group = hand.find((g) => g.id === nearest.groupId)!;
+  const index = group.cards.filter((c) => c.key !== key).findIndex((c) => c.key === nearest.key);
+  const after = x > nearest.x + layout.step / 2;
+  return { groupId: group.id, index: index + (after ? 1 : 0) };
+}

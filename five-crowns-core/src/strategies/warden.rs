@@ -1,6 +1,6 @@
 use rand::Rng;
 
-use super::common::{Trial, affinity, best_pile, danger, deck_or_any};
+use super::common::{Trial, affinity, best_pile, danger, deck_or_any, stalled};
 use crate::card::Card;
 use crate::solver::{deadwood, discard_options};
 use crate::strategy::{Complexity, DrawSource, Strategy, StrategyDescription, StrategyView};
@@ -41,28 +41,43 @@ impl Strategy for Warden {
     }
 
     fn choose_draw(&self, view: &StrategyView, _rng: &mut dyn Rng) -> DrawSource {
-        let now = deadwood(view.hand, view.wild_rank);
+        if let Some((pile, _, 0)) = best_pile(view) {
+            return DrawSource::Pile { pile };
+        }
+        if stalled(view) {
+            return deck_or_any(view);
+        }
+        // Take a wild to deny it, but not if it would have to go straight back.
         let wild = view.drawable.iter().copied().find(|&pile| {
-            view.pile_top(pile)
-                .is_some_and(|c| c.is_wild(view.wild_rank))
+            view.pile_top(pile).is_some_and(|top| {
+                let mut hand = view.hand.to_vec();
+                hand.push(top);
+                top.is_wild(view.wild_rank) && !Self::pick(&hand, view).is_wild(view.wild_rank)
+            })
         });
-        match (best_pile(view), wild) {
-            (Some((pile, _, 0)), _) => DrawSource::Pile { pile },
-            (_, Some(pile)) if !view.final_turn => DrawSource::Pile { pile },
-            (Some((pile, _, score)), _) if score + 4 < now => DrawSource::Pile { pile },
+        let now = deadwood(view.hand, view.wild_rank);
+        match (wild, best_pile(view)) {
+            (Some(pile), _) if !view.final_turn => DrawSource::Pile { pile },
+            (_, Some((pile, _, score))) if score + 4 < now => DrawSource::Pile { pile },
             _ => deck_or_any(view),
         }
     }
 
     fn choose_discard(&self, view: &StrategyView, _rng: &mut dyn Rng) -> Card {
-        let options = discard_options(view.hand, view.wild_rank);
+        Self::pick(view.hand, view)
+    }
+}
+
+impl Warden {
+    fn pick(hand: &[Card], view: &StrategyView) -> Card {
+        let options = discard_options(hand, view.wild_rank);
         if let Some(&(card, _)) = options.iter().find(|(_, score)| *score == 0) {
             return card;
         }
         // On its last turn its own score is settled, so caution counts less.
         let caution = if view.final_turn { 0.5 } else { CAUTION };
         let cost = |card: Card, score: u16| {
-            let rest = Trial::without(view.hand, card);
+            let rest = Trial::without(hand, card);
             let link = affinity(card, rest.cards(), view.wild_rank);
             score as f64 + caution * danger(card, view) + link
         };

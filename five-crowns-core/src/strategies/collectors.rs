@@ -1,6 +1,6 @@
 use rand::Rng;
 
-use super::common::{best_pile, deck_or_any};
+use super::common::{Trial, best_pile, deck_or_any, ranked_discards, stalled};
 use crate::card::Card;
 use crate::solver::deadwood_after_discard;
 use crate::strategy::{Complexity, DrawSource, Strategy, StrategyDescription, StrategyView};
@@ -31,30 +31,41 @@ fn run_mates(card: Card, hand: &[Card]) -> f64 {
         .sum()
 }
 
-fn take_if_wanted(
-    view: &StrategyView,
-    threshold: f64,
-    mates: fn(Card, &[Card]) -> f64,
-) -> DrawSource {
+/// How much of its collection a hand holds. Wilds beat any plain card.
+fn collection(hand: &[Card], wild_rank: u8, mates: fn(Card, &[Card]) -> f64) -> f64 {
+    hand.iter()
+        .map(|&card| {
+            if card.is_wild(wild_rank) {
+                100.0
+            } else {
+                mates(card, hand)
+            }
+        })
+        .sum()
+}
+
+/// Take the pile card that most improves the collection after the discard it
+/// would lead to. An even trade is not worth it: two such bots would swap the
+/// same cards forever.
+fn take_if_wanted(view: &StrategyView, mates: fn(Card, &[Card]) -> f64) -> DrawSource {
     if let Some((pile, _, 0)) = best_pile(view) {
         return DrawSource::Pile { pile };
     }
-    let mut hand = view.hand.to_vec();
+    if stalled(view) {
+        return deck_or_any(view);
+    }
+    let now = collection(view.hand, view.wild_rank, mates);
     let wanted = view
         .drawable
         .iter()
         .filter_map(|&pile| {
-            let top = view.pile_top(pile)?;
-            let worth = if top.is_wild(view.wild_rank) {
-                f64::INFINITY
-            } else {
-                hand.push(top);
-                let worth = mates(top, &hand);
-                hand.pop();
-                worth
-            };
-            (worth >= threshold).then_some((pile, worth))
+            let mut hand = view.hand.to_vec();
+            hand.push(view.pile_top(pile)?);
+            let least = least_wanted(&hand, view.wild_rank, mates);
+            let kept = Trial::without(&hand, least);
+            Some((pile, collection(kept.cards(), view.wild_rank, mates)))
         })
+        .filter(|&(_, worth)| worth > now)
         .max_by(|a, b| a.1.total_cmp(&b.1));
     match wanted {
         Some((pile, _)) => DrawSource::Pile { pile },
@@ -62,27 +73,30 @@ fn take_if_wanted(
     }
 }
 
-fn drop_least_wanted(view: &StrategyView, mates: fn(Card, &[Card]) -> f64) -> Card {
-    let can_finish = view.final_turn || deadwood_after_discard(view.hand, view.wild_rank) == 0;
-    if can_finish {
-        return super::common::ranked_discards(view)[0].0;
-    }
+fn least_wanted(hand: &[Card], wild_rank: u8, mates: fn(Card, &[Card]) -> f64) -> Card {
     let worth = |card: Card| {
-        if card.is_wild(view.wild_rank) {
+        if card.is_wild(wild_rank) {
             f64::INFINITY
         } else {
-            mates(card, view.hand)
+            mates(card, hand)
         }
     };
-    view.hand
-        .iter()
+    hand.iter()
         .copied()
         .min_by(|&a, &b| {
             worth(a)
                 .total_cmp(&worth(b))
-                .then(b.points(view.wild_rank).cmp(&a.points(view.wild_rank)))
+                .then(b.points(wild_rank).cmp(&a.points(wild_rank)))
         })
         .expect("a hand is never empty when discarding")
+}
+
+fn drop_least_wanted(view: &StrategyView, mates: fn(Card, &[Card]) -> f64) -> Card {
+    let can_finish = view.final_turn || deadwood_after_discard(view.hand, view.wild_rank) == 0;
+    if can_finish {
+        return ranked_discards(view)[0].0;
+    }
+    least_wanted(view.hand, view.wild_rank, mates)
 }
 
 impl Strategy for Booker {
@@ -97,8 +111,10 @@ impl Strategy for Booker {
                       out it has a run when it lays its hand down."
                 .into(),
             complexity: Complexity::Low,
-            drawing: "Takes wilds and any face-up card that matches a rank it already holds."
-                .into(),
+            drawing:
+                "Takes wilds and face-up cards that match a rank it holds, if that beats what \
+                      it would throw away."
+                    .into(),
             discarding: "Drops the card with the fewest matching ranks, most expensive first."
                 .into(),
             strengths: vec![
@@ -113,7 +129,7 @@ impl Strategy for Booker {
     }
 
     fn choose_draw(&self, view: &StrategyView, _rng: &mut dyn Rng) -> DrawSource {
-        take_if_wanted(view, 1.0, rank_mates)
+        take_if_wanted(view, rank_mates)
     }
 
     fn choose_discard(&self, view: &StrategyView, _rng: &mut dyn Rng) -> Card {
@@ -133,8 +149,10 @@ impl Strategy for Runner {
                       like three unrelated cards."
                 .into(),
             complexity: Complexity::Low,
-            drawing: "Takes wilds and any face-up card next to one it holds in the same suit."
-                .into(),
+            drawing:
+                "Takes wilds and face-up cards close to one it holds in the same suit, if that \
+                      beats what it would throw away."
+                    .into(),
             discarding: "Drops the card with the fewest close neighbors in its suit, most \
                          expensive first."
                 .into(),
@@ -147,7 +165,7 @@ impl Strategy for Runner {
     }
 
     fn choose_draw(&self, view: &StrategyView, _rng: &mut dyn Rng) -> DrawSource {
-        take_if_wanted(view, 1.0, run_mates)
+        take_if_wanted(view, run_mates)
     }
 
     fn choose_discard(&self, view: &StrategyView, _rng: &mut dyn Rng) -> Card {

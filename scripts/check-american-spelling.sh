@@ -7,7 +7,7 @@ cd "$(git rev-parse --show-toplevel)"
 
 stems='colour|behaviour|favour|honour|labour|neighbour|flavour|humour|rumour|endeavour'
 stems+='|centre|theatre|fibre|litre'
-stems+='|cancell|travell|modell|labell|signall|levell|fuell|tunnell|channell'
+stems+='|cancell|travell|modell|labell(?!edby)|signall|levell|fuell|tunnell|channell'
 stems+='|grey|defence|offence|licence|pretence|whilst|learnt|spelt'
 stems+='|judgement|artefact|catalogue|programme(?!r)|analys(?:e|ed|ing)\b'
 ize='initiali|seriali|deseriali|normali|optimi|organi|recogni|reali|minimi|maximi'

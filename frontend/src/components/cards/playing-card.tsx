@@ -1,0 +1,245 @@
+import { memo, useId, type CSSProperties } from 'react';
+import type { CardCode, Suit } from '@/types';
+import { cardName, parseCard, rankLabel, SUITS } from '@/lib/cards';
+import { cn } from '@/lib/utils';
+import { CardBackArt, CourtArt, JokerArt } from './art';
+import { PALETTES, SuitMark } from './suits';
+
+const PAPER = '#fffdf6';
+const FOIL = '#ffe9ad';
+const WILD_INK = '#4a2d00';
+
+/** Traditional pip positions, as columns and rows of the middle panel. */
+const PIPS: Record<number, [number, number][]> = {
+  3: [[50, 28], [50, 70], [50, 112]],
+  4: [[38, 28], [62, 28], [38, 112], [62, 112]],
+  5: [[38, 28], [62, 28], [50, 70], [38, 112], [62, 112]],
+  6: [[38, 28], [62, 28], [38, 70], [62, 70], [38, 112], [62, 112]],
+  7: [[38, 28], [62, 28], [50, 49], [38, 70], [62, 70], [38, 112], [62, 112]],
+  8: [[38, 28], [62, 28], [50, 49], [38, 70], [62, 70], [50, 91], [38, 112], [62, 112]],
+  9: [[38, 26], [62, 26], [38, 55], [62, 55], [50, 70], [38, 85], [62, 85], [38, 114], [62, 114]],
+  10: [
+    [38, 26], [62, 26], [50, 40.5], [38, 55], [62, 55],
+    [38, 85], [62, 85], [50, 99.5], [38, 114], [62, 114],
+  ],
+};
+
+const CROWN = 'M-8 5-10-5.500l5.500 4L0-8.500l4.500 7L10-5.500 8 5Z';
+
+/** Rank, suit and a crown on wilds. All of it fits the strip left visible in a fan. */
+function Corner({ rank, suit, wild }: { rank: number; suit: Suit; wild: boolean }) {
+  const color = PALETTES[suit].main;
+  return (
+    <g>
+      <text
+        x="14"
+        y="29"
+        textAnchor="middle"
+        fontFamily="'Barlow Condensed', 'Arial Narrow', sans-serif"
+        fontWeight="700"
+        fontSize={rank === 10 ? 29 : 33}
+        letterSpacing={rank === 10 ? -1.8 : 0}
+        fill={color}
+      >
+        {rankLabel(rank)}
+      </text>
+      <SuitMark suit={suit} x={14} y={42.5} size={18} />
+      {wild && <path d={CROWN} fill={WILD_INK} transform="translate(14 60) scale(0.82)" />}
+    </g>
+  );
+}
+
+function JokerCorner() {
+  return (
+    <g>
+      <path d={CROWN} fill={WILD_INK} transform="translate(13 14) scale(0.95)" />
+      <g
+        fontFamily="'Barlow Condensed', 'Arial Narrow', sans-serif"
+        fontWeight="700"
+        fontSize="17"
+        textAnchor="middle"
+        fill={WILD_INK}
+      >
+        {[...'JOKER'].map((letter, i) => (
+          <text key={i} x="13" y={35 + i * 14.500}>
+            {letter}
+          </text>
+        ))}
+      </g>
+    </g>
+  );
+}
+
+function BothCorners({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      {children}
+      <g transform="rotate(180 50 70)">{children}</g>
+    </>
+  );
+}
+
+/** Gold paper and a five-color edge, shared by jokers and the round's wild rank. */
+function WildPaper() {
+  return (
+    <g>
+      <rect width="100" height="140" rx="7" fill={FOIL} />
+      {SUITS.map((suit, i) => (
+        <g key={suit} fill={PALETTES[suit].main}>
+          <rect x={6 + i * 17.6} y="1.300" width="17.600" height="2.800" />
+          <rect x={6 + (4 - i) * 17.6} y="135.900" width="17.600" height="2.800" />
+        </g>
+      ))}
+      <rect x="0.700" y="0.700" width="98.600" height="138.600" rx="6.500" fill="none" stroke="#c98a12" strokeWidth="1.400" />
+    </g>
+  );
+}
+
+function FaceArt({ code, wild, simple, id }: { code: CardCode; wild: boolean; simple: boolean; id: string }) {
+  const face = parseCard(code);
+  if (!face) {
+    return (
+      <>
+        <WildPaper />
+        <JokerArt />
+        <JokerCorner />
+      </>
+    );
+  }
+  const { rank, suit } = face;
+  const court = rank >= 11;
+  return (
+    <>
+      {wild ? (
+        <WildPaper />
+      ) : (
+        <>
+          <rect width="100" height="140" rx="7" fill={PAPER} />
+          <rect x="0.500" y="0.500" width="99" height="139" rx="6.600" fill="none" stroke="#c9c3b2" />
+        </>
+      )}
+      {court && !simple && <CourtArt rank={rank as 11 | 12 | 13} suit={suit} id={id} />}
+      {!court &&
+        !simple &&
+        PIPS[rank].map(([x, y]) => (
+          <SuitMark key={`${x},${y}`} suit={suit} x={x} y={y} size={rank > 8 ? 17 : 19} flip={y > 70} />
+        ))}
+      {simple && <SuitMark suit={suit} x={60} y={88} size={54} />}
+      {simple ? <Corner {...{ rank, suit, wild }} /> : (
+        <BothCorners>
+          <Corner {...{ rank, suit, wild }} />
+        </BothCorners>
+      )}
+      {wild && !simple && (
+        <g>
+          <path d="M22 61h56l-4.500 9 4.500 9H22l4.500-9Z" fill="#7a4300" />
+          <path d="M22 61h56l-4.500 9 4.500 9H22l4.500-9Z" fill="none" stroke="#fff3cf" strokeWidth="1" />
+          <text
+            x="50.800"
+            y="75.300"
+            textAnchor="middle"
+            fontFamily="'Barlow Condensed', 'Arial Narrow', sans-serif"
+            fontWeight="700"
+            fontSize="15.500"
+            letterSpacing="2"
+            fill="#fff3cf"
+          >
+            WILD
+          </text>
+        </g>
+      )}
+    </>
+  );
+}
+
+export interface PlayingCardProps {
+  /** Null shows the back. */
+  card: CardCode | null;
+  wildRank?: number;
+  /** Width in pixels. Height follows at 5 to 7. */
+  width?: number;
+  selected?: boolean;
+  /** Can be drawn or discarded onto now. */
+  target?: boolean;
+  disabled?: boolean;
+  /** Skip the accessible name when a parent button already gives it. */
+  decorative?: boolean;
+  className?: string;
+  style?: CSSProperties;
+}
+
+/** Below this width, pips and portraits turn to noise, so show one large suit. */
+const SIMPLE_BELOW = 50;
+
+export const PlayingCard = memo(function PlayingCard({
+  card,
+  wildRank,
+  width = 72,
+  selected,
+  target,
+  disabled,
+  decorative,
+  className,
+  style,
+}: PlayingCardProps) {
+  const id = useId();
+  const face = card === null ? null : parseCard(card);
+  const wild = card !== null && (face === null || face.rank === wildRank);
+  const state = [selected && 'selected', target && 'target', disabled && 'disabled']
+    .filter(Boolean)
+    .join(' ');
+  return (
+    <div
+      className={cn('playing-card shrink-0 select-none', className)}
+      data-state={state}
+      style={{ width, ...style }}
+      {...(decorative
+        ? { 'aria-hidden': true }
+        : { role: 'img', 'aria-label': card === null ? 'Face-down card' : cardName(card, wildRank) })}
+    >
+      <svg viewBox="0 0 100 140" aria-hidden>
+        {card === null ? (
+          <CardBackArt id={id} />
+        ) : (
+          <FaceArt code={card} wild={wild} simple={width < SIMPLE_BELOW} id={id} />
+        )}
+      </svg>
+      {selected && (
+        <svg
+          viewBox="0 0 16 16"
+          aria-hidden
+          className="absolute -top-2 -right-1.5 !h-5 !w-5 rounded-full bg-[#f0bd4e] shadow"
+        >
+          <path d="M4 8.300 7 11.200 12.200 5.200" fill="none" stroke="#3a2500" strokeWidth="2.200" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      )}
+    </div>
+  );
+});
+
+/** A card that turns over when `faceUp` changes. */
+export function FlipCard({
+  card,
+  faceUp,
+  wildRank,
+  width = 72,
+}: {
+  card: CardCode;
+  faceUp: boolean;
+  wildRank?: number;
+  width?: number;
+}) {
+  return (
+    <div
+      className="flip"
+      style={{ width }}
+      role="img"
+      aria-label={faceUp ? cardName(card, wildRank) : 'Face-down card'}
+    >
+      <div className="flip-inner" data-face={faceUp ? 'up' : 'down'}>
+        <PlayingCard card={card} wildRank={wildRank} width={width} decorative />
+        <PlayingCard card={null} width={width} decorative />
+      </div>
+    </div>
+  );
+}

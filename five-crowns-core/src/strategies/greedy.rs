@@ -1,6 +1,6 @@
 use rand::Rng;
 
-use super::common::{best_pile, deck_or_any, ranked_discards};
+use super::common::{best_pile, deck_or_any, ranked_discards, stalled};
 use crate::card::Card;
 use crate::solver::deadwood;
 use crate::strategy::{Complexity, DrawSource, Strategy, StrategyDescription, StrategyView};
@@ -38,6 +38,9 @@ impl Strategy for Greedy {
     }
 
     fn choose_draw(&self, view: &StrategyView, _rng: &mut dyn Rng) -> DrawSource {
+        if stalled(view) {
+            return deck_or_any(view);
+        }
         match best_pile(view) {
             Some((pile, _, score)) if score < deadwood(view.hand, view.wild_rank) => {
                 DrawSource::Pile { pile }

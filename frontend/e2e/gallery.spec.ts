@@ -36,7 +36,7 @@ for (const deck of DECKS) {
   });
 }
 
-for (const deck of ['trades', 'original']) {
+for (const deck of DECKS) {
   test(`reduced motion keeps pictures still, ${deck}`, async ({ page }) => {
     await useDeck(page, deck);
     await page.emulateMedia({ reducedMotion: 'reduce' });

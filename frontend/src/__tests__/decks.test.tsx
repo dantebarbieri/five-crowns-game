@@ -1,8 +1,10 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { DeckPicker } from '@/components/cards/deck-picker';
 import { PlayingCard } from '@/components/cards/playing-card';
 import { chooseDeck, DECKS, loadDeck, loadSavedDeck, savedDeck } from '@/decks';
+import type { Deck } from '@/decks/deck';
 import { cardCode, SUITS } from '@/lib/cards';
 import type { CardCode } from '@/types';
 
@@ -83,4 +85,34 @@ test.each(DECKS)('every card of $name is different, also when wild and when smal
   }
   const inks = [joker, ...SUITS.flatMap((suit) => [colors(suit, false), colors(suit, true)])];
   for (const { paper, ink } of inks) expect(contrast(paper, ink), `${ink} on ${paper}`).toBeGreaterThanOrEqual(4.5);
+});
+
+test('number cards show as many things as their rank, also when wild', async () => {
+  for (const id of ['lamplight', 'hilltown', 'regalia'] as const) {
+    const { Face, viewBox } = await loadDeck(id);
+    for (const suit of SUITS) {
+      for (const rank of RANKS.filter((r) => r <= 10)) {
+        for (const wild of [false, true]) {
+          const { container, unmount } = render(
+            <svg viewBox={viewBox}>
+              <Face card={cardCode(rank, suit)} wild={wild} simple={false} />
+            </svg>,
+          );
+          expect(container.querySelectorAll('.mv'), `${rank} of ${suit}, ${id}`).toHaveLength(rank);
+          unmount();
+        }
+      }
+    }
+  }
+});
+
+test('Hill Town has the face cards of Lamplight, and its own numbers and back', async () => {
+  const [a, b] = await Promise.all([loadDeck('lamplight'), loadDeck('hilltown')]);
+  const html = (picture: ReactNode) => render(<svg>{picture}</svg>).container.innerHTML;
+  const face = ({ Face }: Deck, card: CardCode) => html(<Face card={card} wild={false} simple={false} />);
+  for (const card of ALL) {
+    const number = /^\d/.test(card);
+    expect(face(a, card) === face(b, card), card).toBe(!number);
+  }
+  expect(html(<a.Back />)).not.toBe(html(<b.Back />));
 });

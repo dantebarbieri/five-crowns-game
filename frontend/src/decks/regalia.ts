@@ -1,14 +1,11 @@
 import {
-  G,
   corner,
   smallCorner,
   jokerCorner,
   smallJokerCorner,
   C,
-  E,
   R,
   P,
-  L,
   O,
   M,
   at,
@@ -19,16 +16,16 @@ import {
   polar,
   times,
   edge,
-  five,
   W,
   H,
   SUITS,
 } from './draw';
 import { drawn } from './drawn';
 import { glyphs } from './glyphs-flags';
-import type { DrawnDeck, Rank } from './draw';
+import type { DrawnDeck } from './draw';
 import type { Suit } from '@/types';
 import { geometric as S } from './geometric';
+import { narrowRowsOf, spots } from './layout';
 
 const T = {
   spades: { bg: '#15161B', fg: '#FFFFFF', mid: '#6A7290', acc: '#FF6B3D', ink: '#15161B' },
@@ -358,48 +355,58 @@ const crowns: Record<string, (t: Theme) => string> = {
     times(5, (i) => sym('stars', X - 76 + i * 38, 308, 24, i % 2 ? t.mid : t.bg)),
 };
 
-// Number cards are quilt blocks: one tile per pip, a different block on every card.
-const blocks: Record<number, string[]> = {
-  3: ['.x/xx', 'xx/x.', '.x/.x/.x', 'x./xx', 'xx/.x'],
-  4: ['xx/xx', '.x/xx/x.', 'x./xx/.x', '.x/xx/.x', 'x./x./xx'],
-  5: ['.x/xx/xx', 'xx/x./xx', 'xx/xx/x.', 'x./xx/xx', 'xx/.x/xx'],
-  6: ['xx/xx/xx', 'x.x/xxx/.x.', '..x/.xx/xxx', '.xx/.xx/xx.', 'x.x/.x./xxx'],
-  7: ['.x./xxx/xxx', 'xxx/xxx/.x.', '..x/..x/.xx/xxx', 'x.x/xxx/x.x', 'xxx/..x/.xx/.x.'],
-  8: ['xxx/x.x/xxx', 'x.x/xxx/xxx', '.x./xxx/xxx/.x.', 'xx./xx./.xx/.xx', 'x.x/xxx/x.x/.x.'],
-  9: ['xxx/xxx/xxx', 'x.x/xxx/xxx/.x.', '..x/.xx/xxx/xxx', 'xx./xxx/.xx/.xx', 'x.x/.x./xxx/.x./x.x'],
-  10: ['.x./xxx/xxx/xxx', 'xxx/xxx/xxx/.x.', '..x/.xx/.xx/.xx/xxx', 'xxx/x.x/xxx/x.x', '.x./xxx/xxx/x.x/.x.'],
+/** A setting for each number, in a box of 100 by 100 around 0,0. */
+const settings: Record<number, (s: Suit, t: Theme) => string> = {
+  // three stones, one inside another
+  3: (s, t) => sym(s, 0, 0, 104, t.mid) + sym(s, 0, 0, 74, t.fg) + sym(s, 0, 0, 40, t.acc === '#FFFFFF' ? t.acc : t.bg),
+  // a square on its point
+  4: (s, t) => P('M0-54L54 0L0 54L-54 0Z', t.mid) + P('M0-42L42 0L0 42L-42 0Z', t.fg) + sym(s, 0, 0, 44, t.bg),
+  // a seal with a scalloped rim
+  5: (s, t) =>
+    times(12, (i) => {
+      const [x, y] = polar(0, 0, 40, i * 30);
+      return C(x, y, 11, t.mid);
+    }) +
+    C(0, 0, 40, t.mid) +
+    C(0, 0, 36, t.fg) +
+    sym(s, 0, 0, 46, t.bg),
+  // a ring
+  6: (s, t) => O(0, 0, 43, t.mid, 12) + sym(s, 0, 0, 58, t.fg),
+  // a shield
+  7: (s, t) =>
+    P('M-42-48H42V4Q42 38 0 54Q-42 38-42 4Z', t.fg) +
+    P('M0-48H42V4Q42 38 0 54Z', t.mid) +
+    sym(s, 0, -2, 54, t.acc === '#FFFFFF' ? t.acc : t.bg),
+  // a burst
+  8: (s, t) => P(starPath(8, 54, 36, 0, 0), t.mid) + C(0, 0, 33, t.fg) + sym(s, 0, 0, 44, t.bg),
+  // a drop
+  9: (s, t) =>
+    C(0, -46, 7, t.mid) +
+    P('M0-46C12-26 40-8 40 14A40 40 0 0 1-40 14C-40-8-12-26 0-46Z', t.mid) +
+    C(0, 14, 31, t.fg) +
+    sym(s, 0, 14, 42, t.bg),
+  // a cut stone
+  10: (s, t) =>
+    P('M-28-44H28L46-22V22L28 44H-28L-46 22V-22Z', t.mid) +
+    P('M-22-34H22L35-17V17L22 34H-22L-35 17V-17Z', t.fg) +
+    sym(s, 0, 0, 44, t.bg),
 };
+
+/** Jewels: large, countable stones, and every number has a setting of its own. */
 function number(s: Suit, r: number, t: Theme) {
-  const rows = blocks[r][SUITS.indexOf(s)].split('/'),
-    k = 168 / rows[0].length,
-    dark = t.fg !== '#FFFFFF';
-  let i = 0;
-  return rows
-    .map((row, y) =>
-      [...row]
-        .map((c, x) => {
-          if (c === '.') return '';
-          const u = 72 + x * k,
-            v = 338 - (rows.length - y) * k,
-            odd = (x + y) % 2;
-          const [tile, pip] = odd
-            ? [t.fg, dark ? t.acc : t.wild ? '#FFFFFF' : t.bg]
-            : t.wild
-              ? [t.mid, '#FFFFFF']
-              : [t.mid, t.acc === '#FFFFFF' ? t.acc : t.fg];
-          return part(
-            `tile ${++i}`,
-            'pop',
-            u + k / 2,
-            v + k / 2,
-            i * 45,
-            R(u, v, k, k, tile) + sym(s, u + k / 2, v + k / 2, k * 0.72, pip),
-          );
-        })
-        .join(''),
-    )
+  return spots(narrowRowsOf(s, r), {
+    left: 72,
+    right: 246,
+    top: t.wild ? 50 : 14,
+    bottom: 342,
+    w: r === 3 ? 98 : 116,
+    h: 112,
+    max: 1.2,
+  })
+    .map(({ x, y, k, i }) => part(`jewel ${i + 1}`, 'pop', x, y, i * 50, at(x, y, k, settings[r](s, t))))
     .join('');
 }
+
 const wildTheme = (s: Suit): Theme => ({
   bg: '#FFFFFF',
   fg: { spades: '#15161B', hearts: '#85091A', diamonds: '#16389F', clubs: '#064E35', stars: '#5E3500' }[s],

@@ -47,9 +47,9 @@ export function DeckPicker() {
       () => setProblem(true),
     );
   return (
-    <fieldset>
+    <fieldset className="@container">
       <legend className="mb-1.5 text-sm font-medium">Cards</legend>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-2">
+      <div className="grid grid-cols-2 gap-2 @[26rem]:grid-cols-3 @4xl:grid-cols-6">
         {DECKS.map((deck) => (
           <label
             key={deck.id}

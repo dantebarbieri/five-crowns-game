@@ -1,8 +1,9 @@
 # Deck designs
 
-How the four newer decks were designed. The game has its own copy in
-`frontend/src/decks`, and changes belong there. Open `index.html` to see every card
-and its motion as designed.
+How Five Trades, Nocturne, Lamplight and Regalia were designed. The game has its own copy in
+`frontend/src/decks`, and changes belong there. Since then the number cards of Lamplight and
+Regalia were replaced there, and Hill Town was added. Open `index.html` to see every card and
+its motion as first designed.
 
 | Deck | Idea |
 |---|---|

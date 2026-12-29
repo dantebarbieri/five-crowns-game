@@ -31,7 +31,7 @@ export async function deal(page: Page) {
   await page.waitForURL(/\/play\/.+/);
 }
 
-export const DECKS = ['trades', 'nocturne', 'lamplight', 'regalia', 'original'];
+export const DECKS = ['trades', 'nocturne', 'lamplight', 'hilltown', 'regalia', 'original'];
 
 /** Plays with this deck until the test chooses another. */
 export const useDeck = (page: Page, deck: string) =>

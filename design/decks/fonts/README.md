@@ -8,6 +8,6 @@ from [google/fonts](https://github.com/google/fonts):
 |---|---|---|
 | Yeseva One | Nocturne | [OFL](OFL-yesevaone.txt) |
 | Lilita One | Five Trades | [OFL](OFL-lilitaone.txt) |
-| Anton | Lamplight, Regalia | [OFL](OFL-anton.txt) |
+| Anton | Lamplight, Hill Town, Regalia | [OFL](OFL-anton.txt) |
 
 `outline.py` made `src/glyphs.mjs` from them.

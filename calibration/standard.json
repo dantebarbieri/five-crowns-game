@@ -1,0 +1,395 @@
+{
+  "format_version": 1,
+  "algo_version": "skillratings-0.29.3/adapter-1",
+  "pool": "fivecrowns:ffa",
+  "engine_build": "five-crowns-server/0.1.0",
+  "rules_version": "1",
+  "fitting_games": 80000,
+  "held_out_games": 4000,
+  "seeds": [
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "held_out_seed": 1000,
+  "spec": {
+    "model": "weng_lin",
+    "parameters": [
+      {
+        "id": "Dumper",
+        "kind": "bot"
+      },
+      {
+        "id": "Hoarder",
+        "kind": "bot"
+      },
+      {
+        "id": "Booker",
+        "kind": "bot"
+      },
+      {
+        "id": "Runner",
+        "kind": "bot"
+      },
+      {
+        "id": "Greedy",
+        "kind": "bot"
+      },
+      {
+        "id": "Warden",
+        "kind": "bot"
+      },
+      {
+        "id": "Sprinter",
+        "kind": "bot"
+      },
+      {
+        "id": "Actuary",
+        "kind": "bot"
+      }
+    ],
+    "anchor": 4
+  },
+  "fit": {
+    "estimates": [
+      {
+        "id": "Dumper",
+        "kind": "bot",
+        "latent": 28.69719156430401,
+        "standard_error": 0.028455824381079246,
+        "interval_95": [
+          28.641418148517094,
+          28.752964980090926
+        ],
+        "fixed_uncertainty": 0.5
+      },
+      {
+        "id": "Hoarder",
+        "kind": "bot",
+        "latent": 25.568696097204132,
+        "standard_error": 0.028195035145198017,
+        "interval_95": [
+          25.513433828319545,
+          25.62395836608872
+        ],
+        "fixed_uncertainty": 0.5
+      },
+      {
+        "id": "Booker",
+        "kind": "bot",
+        "latent": 27.030487085767067,
+        "standard_error": 0.028156328934671414,
+        "interval_95": [
+          26.97530068105511,
+          27.085673490479024
+        ],
+        "fixed_uncertainty": 0.5
+      },
+      {
+        "id": "Runner",
+        "kind": "bot",
+        "latent": 21.69250850121364,
+        "standard_error": 0.029646266155278513,
+        "interval_95": [
+          21.634401819549296,
+          21.750615182877986
+        ],
+        "fixed_uncertainty": 0.5
+      },
+      {
+        "id": "Greedy",
+        "kind": "bot",
+        "latent": 25.0,
+        "standard_error": 0.0,
+        "interval_95": [
+          25.0,
+          25.0
+        ],
+        "fixed_uncertainty": 0.5
+      },
+      {
+        "id": "Warden",
+        "kind": "bot",
+        "latent": 27.84854652154088,
+        "standard_error": 0.028248081545025838,
+        "interval_95": [
+          27.79318028171263,
+          27.903912761369128
+        ],
+        "fixed_uncertainty": 0.5
+      },
+      {
+        "id": "Sprinter",
+        "kind": "bot",
+        "latent": 29.6835696938218,
+        "standard_error": 0.028785679279482296,
+        "interval_95": [
+          29.627149762434012,
+          29.739989625209585
+        ],
+        "fixed_uncertainty": 0.5
+      },
+      {
+        "id": "Actuary",
+        "kind": "bot",
+        "latent": 30.354167790043004,
+        "standard_error": 0.02900050190562592,
+        "interval_95": [
+          30.29732680630798,
+          30.41100877377803
+        ],
+        "fixed_uncertainty": 0.5
+      }
+    ],
+    "iterations": 5,
+    "penalized_log_likelihood": -839398.0386249841
+  },
+  "excluded_strategies": [
+    "Random"
+  ],
+  "win_rates": [
+    {
+      "parameter_id": "Dumper",
+      "games": 2998,
+      "wins": 841.5
+    },
+    {
+      "parameter_id": "Hoarder",
+      "games": 3045,
+      "wins": 658.3333333333333
+    },
+    {
+      "parameter_id": "Booker",
+      "games": 2998,
+      "wins": 749.0
+    },
+    {
+      "parameter_id": "Runner",
+      "games": 2937,
+      "wins": 295.0
+    },
+    {
+      "parameter_id": "Greedy",
+      "games": 3045,
+      "wins": 493.5
+    },
+    {
+      "parameter_id": "Warden",
+      "games": 2916,
+      "wins": 786.3333333333333
+    },
+    {
+      "parameter_id": "Sprinter",
+      "games": 3061,
+      "wins": 1073.8333333333335
+    },
+    {
+      "parameter_id": "Actuary",
+      "games": 2979,
+      "wins": 1083.5
+    },
+    {
+      "parameter_id": "Random",
+      "games": 3021,
+      "wins": 19.0
+    }
+  ],
+  "acceptance": {
+    "held_out_cells": [
+      {
+        "id": "Dumper",
+        "games": 1707,
+        "observed": 0.5838096421471173,
+        "predicted": 0.5779971682848237
+      },
+      {
+        "id": "Hoarder",
+        "games": 1731,
+        "observed": 0.4272351797862002,
+        "predicted": 0.43495953334120224
+      },
+      {
+        "id": "Booker",
+        "games": 1695,
+        "observed": 0.48482198625858836,
+        "predicted": 0.5035054123485107
+      },
+      {
+        "id": "Runner",
+        "games": 1786,
+        "observed": 0.2847255087553242,
+        "predicted": 0.2688869266945485
+      },
+      {
+        "id": "Greedy",
+        "games": 1770,
+        "observed": 0.4173790913531998,
+        "predicted": 0.41036401555935953
+      },
+      {
+        "id": "Warden",
+        "games": 1737,
+        "observed": 0.5377565982404692,
+        "predicted": 0.5395569503781168
+      },
+      {
+        "id": "Sprinter",
+        "games": 1765,
+        "observed": 0.6242140303291825,
+        "predicted": 0.6231451338957775
+      },
+      {
+        "id": "Actuary",
+        "games": 1752,
+        "observed": 0.6503680981595092,
+        "predicted": 0.652683921298603
+      }
+    ],
+    "held_out_log_loss": 0.6451415364032058,
+    "equal_strength_log_loss": 0.6931471805599453,
+    "probe": {
+      "parameter_id": "Actuary",
+      "games": 400,
+      "final_display": 1658.7932389707269,
+      "fitted_display": 1714.1667116017202,
+      "final_rd": 31.469045298098823
+    },
+    "synthetic_recovery": [
+      {
+        "parameter_id": "Dumper",
+        "truth": 28.69719156430401,
+        "fitted": 28.708210777512956,
+        "standard_error": 0.028500256609180232
+      },
+      {
+        "parameter_id": "Hoarder",
+        "truth": 25.568696097204132,
+        "fitted": 25.58420416259839,
+        "standard_error": 0.028214747622743962
+      },
+      {
+        "parameter_id": "Booker",
+        "truth": 27.030487085767067,
+        "fitted": 27.042227393126456,
+        "standard_error": 0.02813199062263162
+      },
+      {
+        "parameter_id": "Runner",
+        "truth": 21.69250850121364,
+        "fitted": 21.65751539007669,
+        "standard_error": 0.029516666948698658
+      },
+      {
+        "parameter_id": "Greedy",
+        "truth": 25.0,
+        "fitted": 25.0,
+        "standard_error": 0.0
+      },
+      {
+        "parameter_id": "Warden",
+        "truth": 27.84854652154088,
+        "fitted": 27.781205003211188,
+        "standard_error": 0.02824859886003351
+      },
+      {
+        "parameter_id": "Sprinter",
+        "truth": 29.6835696938218,
+        "fitted": 29.637318471826834,
+        "standard_error": 0.028666319301409438
+      },
+      {
+        "parameter_id": "Actuary",
+        "truth": 30.354167790043004,
+        "fitted": 30.310638869092884,
+        "standard_error": 0.028976214265045524
+      }
+    ],
+    "golden_games": 500,
+    "golden_sha256": "ca3201ee41cc7d9a26625f36d7a02d29b9f495d0c1ff36cef7a0feff6c9229ab",
+    "repeated_golden_sha256": "ca3201ee41cc7d9a26625f36d7a02d29b9f495d0c1ff36cef7a0feff6c9229ab",
+    "seed_spreads": [
+      {
+        "parameter_id": "Dumper",
+        "estimates": [
+          28.68388226938179,
+          28.801538965807403,
+          28.56885153354695,
+          28.58245513326557,
+          28.850915211948138
+        ]
+      },
+      {
+        "parameter_id": "Hoarder",
+        "estimates": [
+          25.686534609456615,
+          25.692104205125656,
+          25.482677848864462,
+          25.284933120816582,
+          25.69902165015317
+        ]
+      },
+      {
+        "parameter_id": "Booker",
+        "estimates": [
+          27.1220067649127,
+          27.136236339608047,
+          26.954612195349345,
+          26.82469460418956,
+          27.11410921209424
+        ]
+      },
+      {
+        "parameter_id": "Runner",
+        "estimates": [
+          21.481805307683018,
+          21.688905540432987,
+          21.772811226078375,
+          21.668072833384432,
+          21.84962836042739
+        ]
+      },
+      {
+        "parameter_id": "Greedy",
+        "estimates": [
+          25.0,
+          25.0,
+          25.0,
+          25.0,
+          25.0
+        ]
+      },
+      {
+        "parameter_id": "Warden",
+        "estimates": [
+          27.713248016411224,
+          27.909874440172466,
+          27.999845870175285,
+          27.602956792971018,
+          28.023106497500937
+        ]
+      },
+      {
+        "parameter_id": "Sprinter",
+        "estimates": [
+          29.687911913807092,
+          29.63177743528814,
+          29.815632714547643,
+          29.425500019747584,
+          29.857769993698206
+        ]
+      },
+      {
+        "parameter_id": "Actuary",
+        "estimates": [
+          30.238584102933533,
+          30.563918815284875,
+          30.368113207366523,
+          30.154443051283227,
+          30.448117682018392
+        ]
+      }
+    ]
+  }
+}

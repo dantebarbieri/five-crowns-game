@@ -3,6 +3,7 @@
 //! ```text
 //! arena field <rules> <players> <games>          random lineups of every bot
 //! arena duel <rules> <players> <games> <A> <B>   A in one seat, B in the rest
+//! arena pair <rules> <players> <games> <A> <B>   the same, minus the same deals with B in A's seat
 //! arena same <players> <games> <bot>             one bot everywhere, both rule sets
 //! ```
 //!
@@ -21,17 +22,25 @@ use rand::{RngExt, SeedableRng};
 
 const THREADS: usize = 6;
 
-/// A bot name, or `now,finish,caution,margin` for a trial Actuary.
+/// A bot name, or `key=value,...` for a trial Actuary.
 fn bot(name: &str) -> Box<dyn Strategy> {
-    if !name.contains(',') {
+    if !name.contains('=') {
         return strategy_by_name(name).unwrap_or_else(|e| panic!("{e}"));
     }
-    let w: Vec<f64> = name.split(',').map(|x| x.parse().unwrap()).collect();
     let mut trial = Actuary::default();
-    trial.weights.now = w[0];
-    trial.weights.finish = w[1];
-    trial.weights.caution = w[2];
-    trial.weights.margin = w[3];
+    let w = &mut trial.weights;
+    for setting in name.split(',') {
+        let (key, value) = setting.split_once('=').unwrap();
+        let x: f64 = value.parse().unwrap();
+        match key {
+            "now" => w.now = x,
+            "finish" => w.finish = x,
+            "caution" => w.caution = x,
+            "margin" => w.margin = x,
+            "width" => w.width = x as usize,
+            _ => panic!("no such setting: {key}"),
+        }
+    }
     Box::new(trial)
 }
 
@@ -42,6 +51,19 @@ fn play(
     games: usize,
     seed: u64,
     lineup: &Lineup<'_>,
+) -> Vec<(Vec<String>, GameStats)> {
+    play_seated(rules, games, seed, &|i| {
+        lineup(&mut ChaCha12Rng::seed_from_u64(
+            seed.wrapping_add(i as u64) ^ 0xa5a5,
+        ))
+    })
+}
+
+fn play_seated(
+    rules: &str,
+    games: usize,
+    seed: u64,
+    lineup: &(dyn Fn(usize) -> Vec<String> + Sync),
 ) -> Vec<(Vec<String>, GameStats)> {
     let next = AtomicUsize::new(0);
     let mut results: Vec<(usize, Vec<String>, GameStats)> = std::thread::scope(|scope| {
@@ -55,7 +77,7 @@ fn play(
                             return out;
                         }
                         let seed = seed.wrapping_add(i as u64);
-                        let names = lineup(&mut ChaCha12Rng::seed_from_u64(seed ^ 0xa5a5));
+                        let names = lineup(i);
                         let bots: Vec<_> = names.iter().map(|n| bot(n)).collect();
                         let history = play_game(rules, &bots, seed).unwrap();
                         out.push((i, names, GameStats::from_history(&history)));
@@ -238,6 +260,36 @@ fn main() {
                 .collect();
             let (gap, ci) = mean_ci(&gaps);
             println!("{a} minus average {b}: {gap:+.1} ±{ci:.1} points per game\n");
+        }
+        ["pair", rules, players, games, a, b] => {
+            let (players, games): (usize, usize) =
+                (players.parse().unwrap(), games.parse().unwrap());
+            let seat_of = |i: usize| i % players;
+            let run = |name: &str| {
+                play_seated(rules, games, 2_000_000, &|i| {
+                    let mut names = vec![b.to_string(); players];
+                    names[seat_of(i)] = name.to_string();
+                    names
+                })
+            };
+            let (with, without) = (run(a), run(b));
+            let gap = |game: &GameStats, seat: usize| {
+                let own = game.seats[seat].score as f64;
+                let sum: f64 = game.seats.iter().map(|s| s.score as f64).sum();
+                own - (sum - own) / (players - 1) as f64
+            };
+            let gaps: Vec<f64> = (0..games)
+                .map(|i| gap(&with[i].1, seat_of(i)) - gap(&without[i].1, seat_of(i)))
+                .collect();
+            let wins: Vec<f64> = (0..games)
+                .map(|i| {
+                    100.0 * (with[i].1.win_share(seat_of(i)) - without[i].1.win_share(seat_of(i)))
+                })
+                .collect();
+            let ((gap, gap_ci), (win, win_ci)) = (mean_ci(&gaps), mean_ci(&wins));
+            println!(
+                "{rules} {players} {a}: {gap:+.2} ±{gap_ci:.2} points a game, {win:+.2} ±{win_ci:.2} wins in 100"
+            );
         }
         ["same", players, games, name] => {
             let (players, games) = (players.parse().unwrap(), games.parse().unwrap());

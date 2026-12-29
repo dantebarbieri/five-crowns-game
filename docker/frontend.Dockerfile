@@ -10,6 +10,8 @@ RUN curl -fsSL https://rustwasm.github.io/wasm-pack/installer/init.sh | sh
 WORKDIR /app
 
 COPY Cargo.toml Cargo.lock ./
+# The WASM module carries the bots' ratings.
+COPY bots.json ./
 COPY five-crowns-core/ five-crowns-core/
 COPY five-crowns-wasm/ five-crowns-wasm/
 # Stub the server so the workspace resolves without building axum here.

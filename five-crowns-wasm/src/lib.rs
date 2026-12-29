@@ -9,6 +9,7 @@ use five_crowns_core::seed::GameSeed;
 use five_crowns_core::simulator::{Simulator, SimulatorConfig, Tally};
 use five_crowns_core::solver::{self, Layout};
 use five_crowns_core::strategies::{strategies_for, strategy_by_name};
+use five_crowns_core::strategy::StrategyDescription;
 use serde::{Deserialize, Serialize};
 use wasm_bindgen::prelude::*;
 
@@ -33,12 +34,36 @@ struct RuleSet {
     name: &'static str,
     min_players: usize,
     max_players: usize,
-    strategies: Vec<five_crowns_core::strategy::StrategyDescription>,
+    strategies: Vec<Bot>,
+}
+
+#[derive(Serialize)]
+struct Bot {
+    #[serde(flatten)]
+    about: StrategyDescription,
+    /// Null for a bot that wins too rarely to rate.
+    rating: Option<i64>,
+}
+
+/// Ratings measured by `five-crowns-calibrate`.
+const BOTS: &str = include_str!("../../bots.json");
+
+fn rating(bots: &serde_json::Value, strategy: &str, rules: &str) -> Option<i64> {
+    let pool = match rules {
+        "standard" => "fivecrowns:ffa",
+        _ => "fivecrowns:janet-ffa",
+    };
+    let bot = bots["bots"]
+        .as_array()?
+        .iter()
+        .find(|b| b["strategy"] == strategy)?;
+    bot["ratings"][pool]["display"].as_i64()
 }
 
 /// Every rule set, with the bots that may be offered for it.
 #[wasm_bindgen]
 pub fn rule_sets() -> Js<String> {
+    let ratings = serde_json::from_str(BOTS)?;
     let sets = RULES_IDS
         .iter()
         .map(|&id| {
@@ -48,7 +73,13 @@ pub fn rule_sets() -> Js<String> {
                 name: rules.name(),
                 min_players: rules.min_players(),
                 max_players: rules.max_players(),
-                strategies: strategies_for(id).iter().map(|s| s.describe()).collect(),
+                strategies: strategies_for(id)
+                    .iter()
+                    .map(|s| Bot {
+                        about: s.describe(),
+                        rating: rating(&ratings, s.name(), id),
+                    })
+                    .collect(),
             })
         })
         .collect::<Js<Vec<_>>>()?;

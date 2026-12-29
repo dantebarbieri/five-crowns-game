@@ -1,7 +1,7 @@
 # Design
 
-Status: Milestone 3 (engine, bots, browser app, online server with optional shared
-accounts). Bots have no measured ratings yet.
+How the game is built and why. Bot ratings have their own page:
+[calibration.md](calibration.md).
 
 ## Rules and sources
 
@@ -96,6 +96,24 @@ limit, in about 11% to 13% of rounds.
 
 Purist changes only which piles it will draw from. It still remembers every
 discard, so it measures the value of the extra draw choices and nothing else.
+
+### Attempts to beat Actuary
+
+Actuary looks one turn ahead. Deeper versions were tried and dropped, because none won
+clearly. Each row plays one changed bot at a table of four, against the same deals with an
+ordinary Actuary in that seat, so luck mostly cancels. Negative points are better; intervals
+are 95%.
+
+| Change | Standard: points a game | Wins in 100 | Aunt Janet: points | Wins |
+|---|---|---|---|---|
+| Two turns ahead for the five best discards | -0.25 ± 0.45 | +0.2 ± 0.8 | +0.01 ± 0.44 | +0.2 ± 0.9 |
+| 100 play-outs to choose the discard | +0.38 ± 0.66 | -0.3 ± 1.1 | +0.07 ± 0.73 | -0.8 ± 1.3 |
+| 100 play-outs to choose the draw | -0.19 ± 0.51 | +0.3 ± 0.9 | not finished | |
+| No caution about feeding others | -0.02 ± 0.13 | +0.1 ± 0.3 | -0.10 ± 0.21 | +0.2 ± 0.5 |
+| Twice the caution | +0.05 ± 0.10 | +0.1 ± 0.3 | +0.25 ± 0.19 | -0.2 ± 0.4 |
+
+Someone goes out after fewer than two laps, so there is seldom a second turn to plan for,
+and which cards come up decides more than a finer choice can.
 
 ## Measurements
 
@@ -302,7 +320,8 @@ The server runs as 65534:65534 and keeps `game.db` in `/data`.
 `game-admin` in the backend image offers `quiesce [--ttl S]`, `release`, `status`,
 `drain on|off`, `check-compat [--state-dir DIR] [--json]` and
 `export-replays <dir> [--state-dir DIR]`. It exits with 0 for success, 1 for failure
-and 2 for wrong usage.
+and 2 for wrong usage or when nothing listens at `ADMIN_ADDR`, which `deploy-games.sh`
+accepts on a first deploy.
 
 ## Cards and layout
 
@@ -335,11 +354,28 @@ the publisher.
   the motion, `playMs` shortens or skips it, reduced motion turns it off, and a
   face-down card never gets it, so a hidden draw gives nothing away.
 
+### Performance
+
+- **Nothing runs at rest.** A test checks that a table waiting for a move has no animations
+  and changes nothing on the page.
+- **Card effects are cheap to paint.** Dark mode dims cards with a flat overlay, not a CSS
+  filter, and each card has one shadow. Without a GPU every card is painted by the
+  processor, and shadows were the largest part of that after the art.
+- With the processor slowed to a sixth in Chromium, a draw with seven players and 14 cards
+  blocks the page for 17 ms, and nothing takes longer than 50.
+
 ## Tests
 
 `pnpm lint`, `pnpm test` and `pnpm build` need the WASM package, from `pnpm wasm`.
 `pnpm test:e2e` plays the built app in WebKit and Chromium at phone size and in
 Chromium on a desktop, and starts its own server on port 3101. Two browsers play a whole
-online game under each rule set, and one drops out and returns. A stand-in for the accounts
+online game under each rule set, and one drops out and returns. Another test sends every
+state three times and cuts the connection while cards are moving and being dragged.
+A whole game is played by keyboard alone, and every page is checked for contrast in both
+themes and for fit with text at 200%. A stand-in for the accounts
 service covers matchmaking and history in Chromium; the server's own tests use the accounts
 crate's test double. `node scripts/shots.mjs` retakes the review screenshots.
+
+Whole games run with reduced motion, and a shorter test covers normal motion. Long games
+log each round with its time per turn, so a slow run can be told from a stuck one. CI gives
+WebKit a runner of its own and keeps traces when a test fails.

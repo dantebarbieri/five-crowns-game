@@ -4,6 +4,10 @@ version = "0.1.0"
 edition = "2024"
 default-run = "five-crowns-server"
 
+[features]
+# Lets the browser tests choose the deal. Refuses to compile in a release build.
+fixed-deal = []
+
 [dependencies]
 five-crowns-core = { path = "../five-crowns-core" }
 axum = { version = "0.8", features = ["ws"] }

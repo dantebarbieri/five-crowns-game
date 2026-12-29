@@ -733,6 +733,10 @@ impl Room {
         // 256 bits from the system: nobody can search for the shuffle that
         // deals the cards they hold.
         let seed = GameSeed::Key(rand::random());
+        #[cfg(feature = "fixed-deal")]
+        let seed = std::env::var("FIXED_DEAL").map_or(seed, |s| {
+            GameSeed::Number(s.parse().expect("FIXED_DEAL must be a number"))
+        });
         let config = GameConfig {
             seed,
             rules: self.rules.clone(),

@@ -3,6 +3,9 @@
 //! The binary in `main.rs` is a thin bootstrap; everything testable lives
 //! here so integration tests can import and spin up a server in-process.
 
+#[cfg(all(feature = "fixed-deal", not(debug_assertions)))]
+compile_error!("`fixed-deal` makes every deal predictable. It is only for the browser tests.");
+
 pub mod accounts;
 pub mod admin;
 pub mod bundle;

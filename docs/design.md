@@ -232,6 +232,14 @@ Turns in WASM, four of the same bot under Aunt Janet's Rules, on an M5 Max:
 `five-crowns-server` (axum) holds up to 100 rooms in memory and writes every action to
 SQLite before anyone sees its result, so games resume after a crash or a deploy.
 
+The accounts client keeps its outbox in the same database file and writes to it in
+transactions that need the runtime to finish. A save that waited for one of those on a
+runtime worker could stop the only thread able to finish it, until SQLite gave up after
+five seconds. So every use of the database goes through `Store::db`, which hands the
+worker's other tasks to another thread first (`blocking.rs`). Bots think there too. The room
+stays locked meanwhile, so its moves keep their order, and a move that cannot be saved is
+undone. `tests/one_worker.rs` checks all this with a single worker thread.
+
 ### Secrecy
 
 - **No message describes a move.** A socket wakes when its room changes and is sent only

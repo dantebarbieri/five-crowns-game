@@ -15,6 +15,7 @@ use tokio::sync::watch;
 use uuid::Uuid;
 
 use crate::accounts::{self, Accounts, SeatAccount};
+use crate::blocking::blocking;
 use crate::bundle::{self, REPLAY_FORMAT};
 use crate::history::{self, HistoryInput};
 use crate::messages::{
@@ -1080,9 +1081,7 @@ impl Room {
     fn bot_acts(&mut self, seat: usize, strategy: &str) -> Result<(), String> {
         let strategy = strategies::for_rules(strategy, &self.rules)?;
         let game = self.game.as_ref().ok_or("No game is running")?;
-        let action = game
-            .bot_action(strategy.as_ref())
-            .map_err(|e| e.to_string())?;
+        let action = blocking(|| game.bot_action(strategy.as_ref())).map_err(|e| e.to_string())?;
         self.commit(seat, action, false)
     }
 
@@ -1102,7 +1101,8 @@ impl Room {
         let view = game.view(Some(seat));
         let hand = view.hand.unwrap_or_default();
         let discard = if view.final_turn {
-            let (discard, layout) = best_turn(&hand, view.wild_rank).ok_or("an empty hand")?;
+            let (discard, layout) =
+                blocking(|| best_turn(&hand, view.wild_rank)).ok_or("an empty hand")?;
             PlayerAction::LayDown {
                 discard,
                 melds: layout.melds.iter().map(|m| m.cards.clone()).collect(),

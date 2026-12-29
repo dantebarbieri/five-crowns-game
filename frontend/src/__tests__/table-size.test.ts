@@ -32,7 +32,7 @@ describe('tableSize', () => {
           width,
           800,
         );
-        const needed = (players - 1) * size.seat + (players - 2) * 14;
+        const needed = (players - 1) * size.seat + (players - 2) * (size.packed ? 4 : 14);
         // Seats never get smaller than can be read; past that the row scrolls.
         if (size.seat > 34) expect(needed).toBeLessThanOrEqual(width);
       }

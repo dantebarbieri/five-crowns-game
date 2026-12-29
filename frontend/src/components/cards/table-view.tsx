@@ -22,7 +22,8 @@ import { PALETTES, SuitIcon } from './suits';
 export function WildBadge({ wildRank }: { wildRank: number }) {
   return (
     <p className="font-display rounded-md bg-[#ffe9ad] px-2 py-0.5 text-base leading-6 font-bold whitespace-nowrap text-[#4a2d00]">
-      {rankName(wildRank)[0].toUpperCase() + rankName(wildRank).slice(1)}s are wild
+      {rankName(wildRank)[0].toUpperCase() + rankName(wildRank).slice(1)}s{' '}
+      <span className="max-[419px]:sr-only">are </span>wild
     </p>
   );
 }
@@ -39,7 +40,8 @@ export function CardChip({ card, wildRank }: { card: CardCode; wildRank?: number
         'font-display inline-flex h-5 items-center gap-0.5 rounded px-1 align-middle text-base leading-none font-bold',
         wild ? 'bg-[#ffe9ad]' : 'bg-[#fffdf6]',
       )}
-      style={{ color: face ? PALETTES[face.suit].main : '#4a2d00' }}
+      // The gold of the stars is too pale for text this small.
+      style={{ color: face ? PALETTES[face.suit][face.suit === 'stars' ? 'dark' : 'main'] : '#4a2d00' }}
     >
       {face ? rankLabel(face.rank) : 'Joker'}
       {face && (
@@ -82,7 +84,7 @@ export function Pile({
         role="img"
         aria-label={`${label}, empty`}
         className="card-slot font-display grid shrink-0 place-items-center text-sm text-felt-muted"
-        style={{ width }}
+        style={{ width, fontSize: `min(0.875rem, ${width * 0.4}px)` }}
       >
         Empty
       </div>
@@ -94,7 +96,7 @@ export function Pile({
       onClick={soft.inert ? undefined : onPick}
       {...soft.props}
       aria-label={`${label}: ${cardName(top, wildRank)}, ${cards.length} ${cards.length === 1 ? 'card' : 'cards'}`}
-      className="relative block rounded-md outline-none focus-visible:ring-4 focus-visible:ring-[#9fd8ff] enabled:cursor-pointer enabled:transition-transform enabled:hover:-translate-y-1 motion-reduce:enabled:hover:translate-y-0"
+      className="relative block rounded-md outline-none after:absolute after:-inset-1.5 focus-visible:ring-4 focus-visible:ring-[#9fd8ff] enabled:cursor-pointer enabled:transition-transform enabled:hover:-translate-y-1 motion-reduce:enabled:hover:translate-y-0"
     >
       {cards.length > 1 && (
         <span
@@ -209,6 +211,17 @@ function seatTag(view: GameView, position: number, count: number): string | null
   return null;
 }
 
+/** On the narrowest phones seven seats leave no space for the "you". */
+function SeatTag({ tag }: { tag: string }) {
+  const [word, you] = tag.split(' ');
+  return (
+    <>
+      {word}
+      {you && <span className="max-[374px]:sr-only"> {you}</span>}
+    </>
+  );
+}
+
 /** A hand as everyone else sees it: how many cards, and nothing more. */
 function Backs({ count, width }: { count: number; width: number }) {
   return (
@@ -235,6 +248,7 @@ function SeatBox({
   size,
   onDraw,
   pictureMs,
+  tallNames,
 }: {
   view: GameView;
   player: number;
@@ -244,6 +258,8 @@ function SeatBox({
   size: TableSize;
   onDraw?: (source: 'deck' | number) => void;
   pictureMs?: number;
+  /** Someone's name needs two lines, so everyone's gets them and the rows line up. */
+  tallNames: boolean;
 }) {
   const shared = isShared(view);
   const cardWidth = size.seat;
@@ -251,28 +267,69 @@ function SeatBox({
   const active = isPlaying(view) && view.current_player === player;
   const laid = view.laid.find((l) => l.player === player);
   const last = view.turns.at(-1);
+  // On a phone on its side the words go next to the pile, not above and below it.
+  const beside = size.side && !shared;
+  const tagLine = (
+    <p
+      className={cn(
+        'font-display h-4 leading-4 whitespace-nowrap',
+        small ? 'text-xs' : 'text-sm',
+        active ? 'font-bold text-[#f7d98b]' : 'text-felt-muted',
+      )}
+    >
+      {note ??
+        (active ? 'Playing' : tag ? <SeatTag tag={tag} /> : <span className="sr-only">{`Seat ${player + 1}`}</span>)}
+    </p>
+  );
+  const nameLine = (
+    <p
+      className={cn(
+        'font-display line-clamp-2 w-full font-bold wrap-anywhere',
+        size.wide ? 'text-base leading-5' : 'text-[0.8125rem] leading-[0.875rem]',
+        tallNames && !beside && 'flex items-center justify-center',
+        tallNames && !beside && (size.wide ? 'h-10' : 'h-7'),
+      )}
+    >
+      {tallNames && !beside ? (
+        <span className="line-clamp-2">{view.player_names[player]}</span>
+      ) : (
+        view.player_names[player]
+      )}
+    </p>
+  );
+  const pointsLine = (
+    <p className="font-display text-sm leading-4 whitespace-nowrap text-felt-muted">
+      {laid ? (
+        <span className="font-bold text-[#f7d98b]">
+          {view.went_out === player ? (beside ? 'Out' : 'Went out') : small ? 'Down' : 'Laid down'}
+        </span>
+      ) : (
+        <>
+          <span className={cn(!size.wide && 'sr-only')}>{view.hand_sizes[player]} cards, </span>
+          {view.totals[player]} pts
+        </>
+      )}
+    </p>
+  );
   return (
-    <li className={cn('flex min-w-0 flex-1', size.wide && 'max-w-72')} aria-current={active || undefined}>
-      {!first && <ChevronRight aria-hidden className="size-3.5 shrink-0 self-center text-felt-muted" strokeWidth={3} />}
+    <li
+      className={cn('flex min-w-0 flex-1', size.wide && 'max-w-72')}
+      style={size.wraps ? { flex: `0 1 ${size.seatWidth}px` } : undefined}
+      aria-current={active || undefined}
+    >
+      {!first && !size.packed && (
+        <ChevronRight aria-hidden className="size-3.5 shrink-0 self-center text-felt-muted" strokeWidth={3} />
+      )}
       <div
         data-spot={`seat-${player}`}
         className={cn(
-          'flex min-w-0 flex-1 flex-col items-center rounded-lg bg-black/15 px-0.5 pt-0.5 pb-1 text-center text-felt-foreground',
+          'flex min-w-0 flex-1 items-center rounded-lg bg-black/15 px-0.5 pt-0.5 pb-1 text-center text-felt-foreground',
+          size.side && !shared ? 'gap-1' : 'flex-col',
           active && 'bg-black/35 ring-2 ring-[#f0bd4e]',
         )}
       >
-        <p
-          className={cn(
-            'font-display h-4 leading-4 whitespace-nowrap',
-            small ? 'text-xs' : 'text-sm',
-            active ? 'font-bold text-[#f7d98b]' : 'text-felt-muted',
-          )}
-        >
-          {note ?? (active ? 'Playing' : (tag ?? <span className="sr-only">{`Seat ${player + 1}`}</span>))}
-        </p>
-        <p className="w-full truncate text-xs leading-4 font-semibold sm:text-sm sm:leading-5">
-          {view.player_names[player]}
-        </p>
+        {(!size.side || (shared && (note || active))) && tagLine}
+        {beside || nameLine}
         {!shared && (
           <div data-spot={`pile-${player}`} className="my-1">
             <Pile
@@ -288,18 +345,14 @@ function SeatBox({
           </div>
         )}
         {size.backs > 0 && <Backs count={laid ? 0 : view.hand_sizes[player]} width={size.backs} />}
-        <p className="font-display text-sm leading-4 whitespace-nowrap text-felt-muted">
-          {laid ? (
-            <span className="font-bold text-[#f7d98b]">
-              {view.went_out === player ? 'Went out' : small ? 'Down' : 'Laid down'}
-            </span>
-          ) : (
-            <>
-              <span className="max-sm:sr-only">{view.hand_sizes[player]} cards, </span>
-              {view.totals[player]} pts
-            </>
-          )}
-        </p>
+        {beside ? (
+          <div className="min-w-0 flex-1">
+            {nameLine}
+            {note || active || laid ? (note ? tagLine : laid ? pointsLine : tagLine) : pointsLine}
+          </div>
+        ) : (
+          (!size.side || !(note || active)) && pointsLine
+        )}
       </div>
     </li>
   );
@@ -319,17 +372,22 @@ function PickupLine({ view, event }: { view: GameView; event: TableEvent }) {
 }
 
 /** Who took what since the viewer last played. */
-function News({ view, height, large }: { view: GameView; height: number; large: boolean }) {
+function News({ view, height, large, terse }: { view: GameView; height: number; large: boolean; terse: boolean }) {
   const events = eventsSinceMyTurn(view);
   const latest = events[0];
   return (
     <div className="min-w-0 flex-1 self-stretch rounded-lg bg-black/15 px-2 py-1 text-felt-foreground">
-      <p className="font-display text-sm leading-5 text-felt-muted">
+      <p className={cn('font-display text-sm leading-5 text-felt-muted', terse && 'sr-only')}>
         {view.viewer === null ? 'Recent draws' : 'Since your last turn'}
       </p>
       <ol
-        style={{ maxHeight: height }}
-        className={cn('space-y-0.5 overflow-y-auto', large ? 'text-base leading-6' : 'text-[13px] leading-5')}
+        // Whole lines only.
+        style={{ maxHeight: `round(down, ${height}px, ${large ? 1.5 : 1.25}rem)` }}
+        className={cn(
+          'overflow-y-auto wrap-anywhere',
+          'min-h-lh',
+          large ? 'text-base leading-6' : 'text-[0.8125rem] leading-5',
+        )}
         tabIndex={events.length > 3 ? 0 : undefined}
         aria-label="Recent draws, newest first"
       >
@@ -355,6 +413,7 @@ export function TableView({
   size: given,
   aside,
   notes,
+  melds,
 }: {
   view: GameView;
   /** Given only when the viewer may draw. */
@@ -365,6 +424,8 @@ export function TableView({
   aside?: ReactNode;
   /** A word about a player in place of their position. */
   notes?: (string | null)[];
+  /** The way to everyone's melds, where there is no space to show them. */
+  melds?: ReactNode;
 }) {
   const [ref, own] = useTableSize(view, false);
   const size = given ?? own;
@@ -375,10 +436,22 @@ export function TableView({
   const pile = shared ? 0 : me;
   const myTurn = me !== null && isPlaying(view) && view.current_player === me;
   const last = view.turns.at(-1);
+  const letters = Math.max(...order.map((p) => view.player_names[p].length));
+  const tallNames = letters * (wide ? 7.6 : 6.2) > size.seatWidth;
+  const news = aside ?? (
+    <News view={view} height={pileCard * 1.4 - (melds ? 30 : 8)} large={pileCard > 110} terse={!!melds} />
+  );
+  const handless = me === null || view.laid.some((l) => l.player === me);
   return (
-    <div ref={ref} className="space-y-2">
+    <div ref={ref} className={size.side ? 'contents' : 'space-y-2'}>
       <ol
-        className="flex items-stretch justify-center"
+        data-part="seats"
+        className={cn(
+          'flex items-stretch justify-center',
+          size.packed && 'gap-1',
+          size.wraps && 'flex-wrap',
+          size.side && 'col-span-2 gap-1',
+        )}
         aria-label={me === null ? 'Players in turn order' : 'Other players, in turn order after you'}
       >
         {order.map((player, i) => (
@@ -392,14 +465,20 @@ export function TableView({
             size={size}
             onDraw={onDraw}
             pictureMs={pictureMs}
+            tallNames={tallNames}
           />
         ))}
       </ol>
       <div
-        className={cn('flex items-center gap-3 text-felt-foreground', wide && 'mx-auto gap-6 pt-1.5')}
+        data-part={size.side ? 'beside' : 'piles'}
+        className={cn(
+          'flex items-center gap-3 text-felt-foreground',
+          wide && 'mx-auto w-full gap-6 pt-1.5',
+          size.side && 'col-start-1 row-start-2 justify-center',
+        )}
         style={wide ? { maxWidth: pileCard * 2 + 480 } : undefined}
       >
-        <figure className="flex shrink-0 flex-col items-center gap-1.5">
+        <figure className="flex shrink-0 flex-col items-center gap-1">
           <div data-spot="deck">
             <Deck
               count={view.deck_remaining}
@@ -415,7 +494,7 @@ export function TableView({
         {pile !== null && (
           <figure
             className={cn(
-              'flex shrink-0 flex-col items-center gap-1.5 rounded-lg',
+              'flex shrink-0 flex-col items-center gap-1 rounded-lg',
               !shared && myTurn && 'ring-2 ring-[#f0bd4e] ring-offset-4 ring-offset-felt',
             )}
           >
@@ -436,8 +515,14 @@ export function TableView({
             </figcaption>
           </figure>
         )}
-        {aside ?? <News view={view} height={pileCard * 1.4 - 8} large={pileCard > 110} />}
+        {!size.side && (
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5 self-stretch">
+            {news}
+            {melds}
+          </div>
+        )}
       </div>
+      {size.side && handless && <div className="col-start-2 row-start-3 flex">{news}</div>}
     </div>
   );
 }

@@ -10,9 +10,9 @@ export function PwaUpdatePrompt() {
   return (
     <div
       role="status"
-      className="fixed right-4 bottom-4 left-4 z-50 flex items-center gap-2 rounded-lg border bg-card px-4 py-3 shadow-lg sm:left-auto"
+      className="flex w-full flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 shadow-lg sm:w-auto"
     >
-      <span className="flex-1 text-sm">A new version is available.</span>
+      <span className="min-w-24 flex-1 text-sm">A new version is available.</span>
       <Button size="sm" onClick={() => updateServiceWorker(true)}>
         Update
       </Button>

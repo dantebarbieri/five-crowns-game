@@ -167,7 +167,7 @@ export function PlayRoute() {
   };
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+    <main className="mx-auto max-w-6xl space-y-6 gutter py-6">
       <PlayTabs />
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-[3fr_2fr]">
         <section aria-labelledby="new-game" className="space-y-6">
@@ -300,7 +300,7 @@ export function GameRoute() {
 
   if (!game) {
     return (
-      <main className="mx-auto max-w-lg space-y-4 p-6">
+      <main className="gutter mx-auto max-w-lg space-y-4 py-6">
         <h1 className="font-display text-3xl font-bold">This game will not open</h1>
         <p>{loaded.problem}</p>
         <Button asChild>
@@ -315,7 +315,7 @@ export function GameRoute() {
     navigate(`/play/${next}`);
   };
   return (
-    <main className="flex min-h-dvh flex-col bg-felt pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <main className="flex min-h-[calc(100dvh-var(--bars))] flex-col bg-felt pt-(--inset-top) pb-[max(0px,var(--inset-bottom)-var(--bars))]">
       <h1 className="sr-only">Five Crowns game</h1>
       {unsaved && (
         <p role="alert" className="bg-[#f3d9d2] px-3 py-2 text-sm text-[#5c1a10]">

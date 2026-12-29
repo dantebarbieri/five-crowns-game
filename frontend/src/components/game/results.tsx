@@ -31,7 +31,7 @@ export function RoundResults({ view }: { view: GameView }) {
         {order.map(({ result, player }) => (
           <li key={player} className="rounded-lg bg-black/15 p-2.5">
             <p className="mb-2 flex items-baseline justify-between gap-2">
-              <span className="truncate font-semibold">{view.player_names[player]}</span>
+              <span className="min-w-0 font-semibold wrap-anywhere">{view.player_names[player]}</span>
               <span className="font-display shrink-0 text-lg leading-5 font-bold">
                 {result.points === 0 ? '0 points' : `+${result.points} points`}
               </span>
@@ -66,15 +66,19 @@ export function ScoreSheet({ view }: { view: GameView }) {
   const best = Math.min(...view.totals);
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-max text-sm tabular-nums">
+      <table className="w-full table-fixed text-sm tabular-nums">
         <caption className="sr-only">Points by round. The lowest total wins.</caption>
         <thead>
           <tr className="border-b text-left">
-            <th scope="col" className="py-1.5 pr-3 font-medium">
+            <th scope="col" className="w-11 py-1.5 align-bottom font-medium sm:w-14">
               Wild
             </th>
             {view.player_names.map((name, i) => (
-              <th key={i} scope="col" className="max-w-24 truncate px-2 py-1.5 text-right font-medium">
+              <th
+                key={i}
+                scope="col"
+                className="font-display px-0.5 py-1.5 text-right align-bottom leading-4 font-medium wrap-anywhere sm:px-2"
+              >
                 {name}
               </th>
             ))}
@@ -87,7 +91,7 @@ export function ScoreSheet({ view }: { view: GameView }) {
                 {rankLabel(round + 3)}
               </th>
               {points.map((p, i) => (
-                <td key={i} className={cn('px-2 py-1 text-right', p === 0 && 'font-semibold text-primary')}>
+                <td key={i} className={cn('px-0.5 py-1 text-right sm:px-2', p === 0 && 'font-semibold text-primary')}>
                   {p}
                 </td>
               ))}
@@ -96,13 +100,13 @@ export function ScoreSheet({ view }: { view: GameView }) {
         </tbody>
         <tfoot>
           <tr className="font-semibold">
-            <th scope="row" className="py-1.5 pr-3 text-left">
+            <th scope="row" className="py-1.5 text-left">
               Total
             </th>
             {view.totals.map((total, i) => (
-              <td key={i} className="px-2 py-1.5 text-right">
+              <td key={i} className="px-0.5 py-1.5 text-right align-bottom sm:px-2">
                 {total === best && view.round_points.length > 0 && (
-                  <Crown aria-label="Lowest" className="mr-1 inline size-3.5 text-primary" />
+                  <Crown aria-label="Lowest" className="ml-auto block size-3.5 text-primary" />
                 )}
                 {total}
               </td>

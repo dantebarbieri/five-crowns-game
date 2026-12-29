@@ -14,7 +14,7 @@ export function PlayTabs() {
           to={to}
           className={({ isActive }) =>
             cn(
-              'flex-1 rounded-md px-3 py-1.5 text-center text-sm font-medium',
+              'flex flex-1 items-center justify-center rounded-md px-3 py-1.5 text-center touch:min-h-11 text-sm font-medium',
               isActive ? 'bg-primary text-primary-foreground' : 'hover:bg-accent',
             )
           }

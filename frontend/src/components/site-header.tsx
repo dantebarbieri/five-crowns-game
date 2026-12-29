@@ -34,20 +34,28 @@ export function SiteHeader() {
   const { pathname } = useLocation();
   const online = pathname === '/online' || pathname.startsWith('/rooms/');
   return (
-    <header className="border-b bg-card">
-      <div className="mx-auto flex min-h-13 max-w-6xl flex-wrap items-center gap-1 px-3 sm:px-6">
-        <Link to="/" className="mr-auto flex items-center gap-2 rounded-md" aria-label="Five Crowns, home">
+    <header className="border-b bg-card pt-(--inset-top)">
+      <div className="mx-auto flex min-h-13 max-w-6xl flex-wrap items-center gap-x-1 pr-[max(0.5rem,var(--inset-right))] pl-[max(0.75rem,var(--inset-left))]">
+        <Link
+          to="/"
+          className="mr-auto flex items-center gap-2 rounded-md touch:min-h-11 touch:min-w-11"
+          aria-label="Five Crowns, home"
+        >
           <img src="/favicon.svg" alt="" className="size-8" />
           <span className="font-display text-xl font-bold max-sm:hidden">Five Crowns</span>
         </Link>
-        <nav aria-label="Main" className="flex flex-wrap">
+        {/* Too narrow for everything: the links get a line of their own. */}
+        <nav
+          aria-label="Main"
+          className="flex flex-wrap max-[374px]:order-last max-[374px]:w-full max-[374px]:justify-between"
+        >
           {LINKS.map(({ to, label }) => (
             <NavLink
               key={to}
               to={to}
               className={({ isActive }) =>
                 cn(
-                  'rounded-md px-2 py-2 text-sm font-medium sm:px-3',
+                  'flex items-center justify-center rounded-md px-2 py-2 text-sm touch:min-h-11 touch:min-w-11 font-medium sm:px-3',
                   isActive || (online && to === '/play')
                     ? 'bg-accent text-accent-foreground'
                     : 'text-muted-foreground hover:text-foreground',
@@ -66,7 +74,7 @@ export function SiteHeader() {
 
 export function SiteFooter() {
   return (
-    <footer className="mx-auto max-w-6xl px-4 py-6 text-sm text-muted-foreground sm:px-6">
+    <footer className="gutter mx-auto max-w-6xl pt-6 pb-[max(1.5rem,var(--inset-bottom))] text-sm text-muted-foreground">
       Unofficial fan project. Five Crowns is a trademark of its owner, who is not involved with and does not endorse
       this site. All artwork here is original.{' '}
       <Link to="/gallery" className="underline underline-offset-4">

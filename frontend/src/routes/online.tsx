@@ -116,7 +116,7 @@ export default function OnlineRoute() {
   };
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+    <main className="mx-auto max-w-6xl space-y-6 gutter py-6">
       <PlayTabs />
       <h1 className="font-display text-4xl font-bold">Play online</h1>
       {unreachable && (

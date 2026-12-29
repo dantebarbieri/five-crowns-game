@@ -17,7 +17,7 @@ export const BotOptions = ({ bots, rules }: { bots: StrategyInfo[]; rules: strin
 export function Levels() {
   return (
     <details className="text-sm">
-      <summary className="w-fit cursor-pointer underline underline-offset-4">What the levels mean</summary>
+      <summary className="w-fit cursor-pointer underline touch:py-3 underline-offset-4">What the levels mean</summary>
       <div className="mt-2 max-w-prose space-y-2 text-muted-foreground">
         <p>
           Levels say how often a bot finishes ahead of Greedy, which always keeps the lowest score it can and never

@@ -41,7 +41,7 @@ export default function OnlineReplayRoute() {
   }, [id, known, account?.id, getToken]);
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
+    <main className="mx-auto max-w-5xl space-y-6 gutter py-6">
       <h1 className="font-display text-4xl font-bold">Replay</h1>
       {text ? (
         <ReplayViewer text={text} />

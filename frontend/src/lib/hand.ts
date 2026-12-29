@@ -199,6 +199,9 @@ export interface HandLayout {
 
 /** Narrowest strip of a card that is still comfortable to tap and read. */
 const MIN_STEP = 40;
+/** The same, and the smallest card, when the window is too low for anything better. */
+const TIGHT_STEP = 32;
+const TIGHT_CARD = 44;
 const GROUP_GAP = 14;
 const LIFT = 16;
 const LABEL_HEIGHT = 20;
@@ -236,17 +239,27 @@ function gapsIn(row: Row): number {
   return row.cards.filter((c, i) => i > 0 && c.groupId !== row.cards[i - 1].groupId).length;
 }
 
+interface Plan {
+  rows: Row[];
+  step: number;
+  cardWidth: number;
+  /** Distance between rows. */
+  rowStep: number;
+  height: number;
+}
+
 /**
  * Place every card for a container width: one gently fanned row when each card
- * can show a finger-wide strip, otherwise two (or more) straight rows.
+ * can show a finger-wide strip, otherwise two (or more) straight rows. If that is
+ * higher than `maxHeight`, use whatever fits and leaves the widest strips to tap.
  */
-export function layoutHand(hand: Hand, width: number, maxCardWidth = 96): HandLayout {
+export function layoutHand(hand: Hand, width: number, maxCardWidth = 96, maxHeight = Infinity): HandLayout {
   const count = allCards(hand).length;
   const labeled = hand.some((g) => g.label !== null);
   const rowGap = labeled ? LABEL_HEIGHT : 6;
-  let best: { rows: Row[]; step: number; cardWidth: number } | null = null;
-  for (let n = 1; n <= 3; n += 1) {
-    const cardWidth = Math.min(maxCardWidth, n === 1 ? width / Math.min(4.2, Math.max(count, 3) + 0.25) : width / 5.2);
+  const top = LIFT + (labeled ? LABEL_HEIGHT : 0);
+  const fans = (n: number) => n === 1 && !labeled && count > 2;
+  const plan = (n: number, cardWidth: number, shown: number): Plan => {
     const rows = splitRows(hand, n);
     const step = Math.min(
       cardWidth + 6,
@@ -256,14 +269,42 @@ export function layoutHand(hand: Hand, width: number, maxCardWidth = 96): HandLa
           Math.max(row.cards.length - 1, 1),
       ),
     );
-    best = { rows, step, cardWidth };
-    if (step >= MIN_STEP || count <= n) break;
-  }
-  const { rows, step, cardWidth } = best!;
-  const cardHeight = cardWidth * 1.4;
+    const rowStep = cardWidth * 1.4 * shown + rowGap;
+    return { rows, step, cardWidth, rowStep, height: top + (n - 1) * rowStep + cardWidth * 1.4 + (fans(n) ? 18 : 4) };
+  };
   // Rows below cover the lower part of the row above, never its corner.
-  const rowStep = cardHeight * (labeled ? 0.72 : 0.62) + rowGap;
-  const fan = rows.length === 1 && !labeled && count > 2;
+  const shown = labeled ? 0.72 : 0.62;
+  let best: Plan | null = null;
+  for (let n = 1; n <= 3; n += 1) {
+    best = plan(
+      n,
+      Math.min(maxCardWidth, n === 1 ? width / Math.min(4.2, Math.max(count, 3) + 0.25) : width / 5.2),
+      shown,
+    );
+    if (best.step >= MIN_STEP || count <= n) break;
+  }
+  if (best!.height > maxHeight) {
+    // How much of a card there is to tap: across, and down where another row covers it.
+    const worth = (p: Plan) =>
+      Math.min(p.step, MIN_STEP) * 2 +
+      (p.rows.length > 1 ? Math.min(p.rowStep - rowGap, MIN_STEP) * 2 : MIN_STEP * 2) +
+      p.cardWidth;
+    let fit: Plan | null = null;
+    for (let n = 1; n <= Math.min(4, count); n += 1) {
+      for (let cardWidth = Math.floor(Math.min(maxCardWidth, width / 3)); cardWidth >= TIGHT_CARD; cardWidth -= 2) {
+        // The corner takes up 40% of a card's height.
+        for (const part of [shown, 0.5, 0.42]) {
+          const next = plan(n, cardWidth, part);
+          if (next.height > maxHeight || (next.step < TIGHT_STEP && count > 1)) continue;
+          if (!fit || worth(next) > worth(fit)) fit = next;
+        }
+      }
+    }
+    best = fit ?? plan(best!.rows.length, Math.max(TIGHT_CARD, Math.min(best!.cardWidth, width / 6)), 0.42);
+  }
+  const { rows, step, cardWidth, rowStep, height } = best!;
+  const cardHeight = cardWidth * 1.4;
+  const fan = fans(rows.length);
 
   const cards: Placement[] = [];
   const brackets: Bracket[] = [];
@@ -304,7 +345,7 @@ export function layoutHand(hand: Hand, width: number, maxCardWidth = 96): HandLa
     step,
     rows: rows.length,
     width,
-    height: LIFT + (labeled ? LABEL_HEIGHT : 0) + (rows.length - 1) * rowStep + cardHeight + (fan ? 18 : 4),
+    height,
     cards,
     brackets: brackets.filter((b) => b.label !== null),
   };

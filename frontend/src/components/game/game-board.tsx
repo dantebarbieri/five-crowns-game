@@ -1,3 +1,4 @@
+import { NextBand } from '@/components/bars';
 import { useCallback, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { rankName } from '@/lib/cards';
@@ -75,16 +76,18 @@ export function GameBoard({ game, settings, onChange, ...rest }: GameBoardProps)
           </p>
         }
         between={
-          <Button
-            size="lg"
-            className="sticky bottom-2 w-full bg-[#f0bd4e] font-semibold text-[#3a2500] shadow-lg hover:bg-[#f7cd6d] sm:w-auto"
-            onClick={() => {
-              if (people.length > 1) setHolder(null);
-              run(() => game.act({ type: 'continue_to_next_round' }));
-            }}
-          >
-            Deal round {view.round + 2}: {rankName(view.wild_rank + 1)}s wild
-          </Button>
+          <NextBand>
+            <Button
+              size="lg"
+              className="w-full bg-[#f0bd4e] font-semibold text-[#3a2500] hover:bg-[#f7cd6d] sm:w-auto"
+              onClick={() => {
+                if (people.length > 1) setHolder(null);
+                run(() => game.act({ type: 'continue_to_next_round' }));
+              }}
+            >
+              Deal round {view.round + 2}: {rankName(view.wild_rank + 1)}s wild
+            </Button>
+          </NextBand>
         }
       />
 
@@ -93,10 +96,10 @@ export function GameBoard({ game, settings, onChange, ...rest }: GameBoardProps)
           role="dialog"
           aria-modal="true"
           aria-labelledby="hand-over"
-          className="fixed inset-0 z-50 grid place-items-center bg-felt-edge p-6 text-center text-felt-foreground"
+          className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-felt-edge pt-[max(1.5rem,var(--inset-top))] pr-[max(1.5rem,var(--inset-right))] pb-[max(1.5rem,var(--inset-bottom))] pl-[max(1.5rem,var(--inset-left))] text-center text-felt-foreground"
         >
-          <div className="space-y-5">
-            <h2 id="hand-over" className="font-display text-4xl font-bold text-balance">
+          <div className="max-w-full min-w-0 space-y-5">
+            <h2 id="hand-over" className="font-display text-4xl font-bold text-balance wrap-anywhere">
               Pass the device to {table.player_names[turn]}
             </h2>
             <p>Everyone else, look away.</p>

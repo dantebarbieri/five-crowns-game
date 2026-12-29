@@ -52,7 +52,7 @@ function Seats({ room, you, host, send }: LobbyProps & { host: boolean }) {
         const human = type.kind === 'Human';
         const label = type.kind === 'Empty' ? 'Open seat' : name;
         return (
-          <li key={slot} className="flex min-h-15 items-center max-sm:flex-wrap gap-2 rounded-lg border bg-card p-2.5">
+          <li key={slot} className="flex min-h-15 flex-wrap items-center gap-2 rounded-lg border bg-card p-2.5">
             {human ? (
               <User aria-hidden className="size-5 shrink-0 text-primary" />
             ) : type.kind === 'Bot' ? (
@@ -60,8 +60,8 @@ function Seats({ room, you, host, send }: LobbyProps & { host: boolean }) {
             ) : (
               <Armchair aria-hidden className="size-5 shrink-0 text-muted-foreground" />
             )}
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-medium">
+            <div className="min-w-32 flex-1">
+              <p className="font-medium wrap-anywhere">
                 {label}
                 {slot === you && <span className="font-normal text-muted-foreground"> (you)</span>}
               </p>
@@ -169,7 +169,7 @@ export function Lobby(props: LobbyProps) {
     <div className="space-y-6">
       <h1 className="sr-only">Table {room.room_code}</h1>
       <ShareLink code={room.room_code} />
-      <div className="grid grid-cols-1 gap-8 md:grid-cols-[3fr_2fr]">
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section aria-labelledby="seats" className="space-y-3">
           <h2 id="seats" className="font-display text-2xl font-bold">
             Players, in turn order
@@ -239,7 +239,7 @@ export function Lobby(props: LobbyProps) {
                   </NativeSelect>
                 </label>
               </div>
-              <label className="flex cursor-pointer items-start gap-3">
+              <label className="flex cursor-pointer items-start gap-3 touch:min-h-11">
                 <input
                   type="checkbox"
                   className="mt-1 size-4 accent-primary"

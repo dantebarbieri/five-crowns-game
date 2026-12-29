@@ -27,6 +27,7 @@ import {
 import { isShared } from '@/lib/table';
 import { cn } from '@/lib/utils';
 import type { BestTurn, CardCode, GameView, Layout, PlayerAction } from '@/types';
+import type { TableSize } from '@/lib/table-size';
 import type { useHand } from './use-hand';
 
 export function LayoutPreview({ layout, wildRank }: { layout: Layout; wildRank: number }) {
@@ -75,7 +76,7 @@ export interface PlayerPanelProps {
   drawnKey: string | null;
   /** Replaces the usual status line, in lessons. */
   coach?: ReactNode;
-  maxCardWidth?: number;
+  size: TableSize;
   /** A bot plays this hand. */
   watching?: boolean;
 }
@@ -92,7 +93,7 @@ export function PlayerPanel({
   pictureMs,
   drawnKey,
   coach,
-  maxCardWidth,
+  size,
   watching,
 }: PlayerPanelProps) {
   const { hand, setHand, selected, setSelected, toggle } = state;
@@ -199,39 +200,46 @@ export function PlayerPanel({
   })();
 
   return (
-    <div className="space-y-1">
+    <div className={size.side ? 'contents' : 'space-y-1'}>
       <div
         className={cn(
-          'flex min-h-9 items-center justify-center gap-3 rounded-lg px-2 text-center text-sm text-felt-foreground',
-          mine && 'bg-black/25 font-semibold',
+          size.side ? 'col-start-2 row-start-2 flex flex-col justify-between gap-1 self-stretch' : 'space-y-1',
+          size.side && !laid && 'row-span-2',
         )}
       >
-        <p
-          aria-live="polite"
-          className="outline-none"
-          tabIndex={laid ? -1 : undefined}
-          data-focus-home={laid ? '' : undefined}
+        <div
+          data-part="status"
+          className={cn(
+            // As high as its button, so that the hand stays put when that comes and goes.
+            'flex min-h-11 items-center justify-center gap-3 rounded-lg px-2 text-center text-sm text-felt-foreground',
+            mine && 'bg-black/25 font-semibold',
+          )}
         >
-          {coach ?? status}
-        </p>
-        {offer && (
-          <Button
-            size="sm"
-            className="bg-[#f0bd4e] text-[#3a2500] hover:bg-[#f7cd6d]"
-            onClick={() => {
-              const best = bestTurn(
-                cards.map((c) => c.card),
-                wild,
-              );
-              if (best) setAsk({ kind: 'go_out', best });
-            }}
+          <p
+            aria-live="polite"
+            className="outline-none"
+            tabIndex={laid ? -1 : undefined}
+            data-focus-home={laid ? '' : undefined}
           >
-            Go out
-          </Button>
-        )}
-      </div>
-      {!laid && (
-        <>
+            {coach ?? status}
+          </p>
+          {offer && (
+            <Button
+              size="sm"
+              className="bg-[#f0bd4e] text-[#3a2500] hover:bg-[#f7cd6d]"
+              onClick={() => {
+                const best = bestTurn(
+                  cards.map((c) => c.card),
+                  wild,
+                );
+                if (best) setAsk({ kind: 'go_out', best });
+              }}
+            >
+              Go out
+            </Button>
+          )}
+        </div>
+        {!laid && (
           <HandView
             hand={hand}
             wildRank={wild}
@@ -243,80 +251,82 @@ export function PlayerPanel({
             dealt={dealt}
             travelMs={travelMs}
             pictureMs={pictureMs}
-            maxCardWidth={maxCardWidth}
+            maxCardWidth={size.hand}
+            maxHeight={size.handHeight}
           />
-          <div className="flex flex-wrap items-center gap-1.5 sm:justify-center sm:gap-2">
+        )}
+      </div>
+      {!laid && (
+        <div
+          data-part={size.side ? 'beside' : 'buttons'}
+          className={cn(
+            'flex-wrap items-center gap-1.5 *:px-2! max-[440px]:[&_svg]:hidden max-[374px]:gap-1 max-[374px]:*:px-1.5! max-[374px]:*:text-sm',
+            size.side
+              ? 'col-start-1 row-start-3 grid grid-cols-2 gap-1 self-end'
+              : 'flex pt-0.5 sm:justify-center sm:gap-2 sm:*:px-4!',
+          )}
+        >
+          <Button
+            size="lg"
+            variant="secondary"
+            aria-label={`Sort by ${order === 'rank' ? 'suit' : 'rank'}`}
+            onClick={() => {
+              const next = order === 'rank' ? 'suit' : 'rank';
+              setOrder(next);
+              apply(sortLoose(hand, next, wild));
+            }}
+          >
+            <ArrowDownUp aria-hidden /> {order === 'rank' ? 'Suit' : 'Rank'}
+          </Button>
+          {hints && (
+            <Button size="lg" variant="secondary" aria-label="Suggest melds" onClick={suggest}>
+              <Sparkles aria-hidden /> Melds
+            </Button>
+          )}
+          <Button
+            size="lg"
+            variant="secondary"
+            disabled={!grouped && selected.size < 3}
+            onClick={() => apply(grouped ? ungroupCards(hand, selected) : groupCards(hand, selected))}
+          >
+            {grouped ? <Ungroup aria-hidden /> : <Group aria-hidden />} {grouped ? 'Ungroup' : 'Group'}
+          </Button>
+          {discarding && !view.final_turn && !ready && (
             <Button
               size="lg"
               variant="secondary"
-              className="px-2.5 has-[>svg]:px-2.5"
-              aria-label={`Sort by ${order === 'rank' ? 'suit' : 'rank'}`}
-              onClick={() => {
-                const next = order === 'rank' ? 'suit' : 'rank';
-                setOrder(next);
-                apply(sortLoose(hand, next, wild));
-              }}
+              className="bg-[#fffdf6] font-semibold in-data-[part=buttons]:max-sm:ml-auto whitespace-nowrap text-[#1d2623] hover:bg-white"
+              disabled={only === null}
+              aria-label={discard && only ? `Discard the ${cardName(discard, wild)}` : 'Discard'}
+              onClick={() => discard && act({ type: 'discard', card: discard }, discardKey!)}
             >
-              <ArrowDownUp aria-hidden /> {order === 'rank' ? 'Suit' : 'Rank'}
+              Discard {only && discard && shortCard(discard)}
             </Button>
-            {hints && (
-              <Button
-                size="lg"
-                variant="secondary"
-                className="px-2.5 has-[>svg]:px-2.5"
-                aria-label="Suggest melds"
-                onClick={suggest}
-              >
-                <Sparkles aria-hidden /> Melds
-              </Button>
-            )}
+          )}
+          {ready && plan && discard && (
             <Button
               size="lg"
-              variant="secondary"
-              className="px-2.5 has-[>svg]:px-2.5"
-              disabled={!grouped && selected.size < 3}
-              onClick={() => apply(grouped ? ungroupCards(hand, selected) : groupCards(hand, selected))}
+              className="bg-[#f0bd4e] font-semibold in-data-[part=buttons]:max-sm:ml-auto text-[#3a2500] hover:bg-[#f7cd6d]"
+              onClick={() => act({ type: 'go_out', discard, melds: plan.melds }, discardKey!)}
             >
-              {grouped ? <Ungroup aria-hidden /> : <Group aria-hidden />} {grouped ? 'Ungroup' : 'Group'}
+              Go out
             </Button>
-            <div className="flex-1 sm:hidden" />
-            {discarding && !view.final_turn && !ready && (
-              <Button
-                size="lg"
-                variant="secondary"
-                className="bg-[#fffdf6] px-3 font-semibold text-[#1d2623] hover:bg-white"
-                disabled={only === null}
-                aria-label={discard && only ? `Discard the ${cardName(discard, wild)}` : 'Discard'}
-                onClick={() => discard && act({ type: 'discard', card: discard }, discardKey!)}
-              >
-                Discard {only && discard && shortCard(discard)}
-              </Button>
-            )}
-            {ready && plan && discard && (
-              <Button
-                size="lg"
-                className="bg-[#f0bd4e] px-3 font-semibold text-[#3a2500] hover:bg-[#f7cd6d]"
-                onClick={() => act({ type: 'go_out', discard, melds: plan.melds }, discardKey!)}
-              >
-                Go out
-              </Button>
-            )}
-            {discarding && view.final_turn && (
-              <Button
-                size="lg"
-                className="bg-[#f0bd4e] px-3 font-semibold text-[#3a2500] hover:bg-[#f7cd6d]"
-                disabled={!plan}
-                onClick={layDown}
-              >
-                Lay down
-              </Button>
-            )}
-          </div>
-        </>
+          )}
+          {discarding && view.final_turn && (
+            <Button
+              size="lg"
+              className="bg-[#f0bd4e] font-semibold in-data-[part=buttons]:max-sm:ml-auto text-[#3a2500] hover:bg-[#f7cd6d]"
+              disabled={!plan}
+              onClick={layDown}
+            >
+              Lay down
+            </Button>
+          )}
+        </div>
       )}
 
       <Dialog open={ask !== null} onOpenChange={(open) => !open && setAsk(null)}>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogContent>
           {ask?.kind === 'go_out' && (
             <>
               <DialogHeader>

@@ -1,3 +1,4 @@
+import { NextBand } from '@/components/bars';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Board } from '@/components/game/board';
@@ -33,7 +34,7 @@ function Page({ children }: { children: ReactNode }) {
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto max-w-5xl px-4 py-6 sm:px-6">{children}</main>
+      <main className="mx-auto max-w-5xl gutter py-6">{children}</main>
       <SiteFooter />
     </>
   );
@@ -201,7 +202,7 @@ function Between({
   );
   const ready = you === null || game.ready.includes(you) || room.players[you].forfeited;
   return (
-    <div className="sticky bottom-2 flex flex-wrap items-center gap-3 rounded-lg bg-felt-edge p-2 text-felt-foreground shadow-lg">
+    <NextBand>
       {!ready && (
         <Button size="lg" className={`${GOLD} max-sm:w-full`} onClick={onReady}>
           Ready for round {game.view.round + 2}: {rankName(game.view.wild_rank + 1)}s wild
@@ -215,7 +216,7 @@ function Between({
             : 'The next round starts when everyone is ready.'}
       </p>
       <Clock deadline={game.deadline} mine={false} />
-    </div>
+    </NextBand>
   );
 }
 
@@ -323,7 +324,7 @@ function Seated({ code, session, onLost }: { code: string; session: string; onLo
   const gone = playing && view.current_player !== you && current.player_type.kind === 'Human' && !current.connected;
   const host = you !== null && you === room.creator;
   return (
-    <main className="flex min-h-dvh flex-col bg-felt pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
+    <main className="flex min-h-[calc(100dvh-var(--bars))] flex-col bg-felt pt-(--inset-top) pb-[max(0px,var(--inset-bottom)-var(--bars))]">
       <h1 className="sr-only">Five Crowns, table {code}</h1>
       <Board
         key={you ?? 'watching'}

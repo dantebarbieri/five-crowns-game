@@ -19,7 +19,10 @@
 //!   missing one, for the frontend `replay-check`. Exits 1 if any finished
 //!   game's bundle could not be rebuilt.
 //!
-//! Exit codes: 0 ok, 1 check/request failed, 2 usage error.
+//! Exit codes: 0 ok, 1 check or request failed, 2 usage error or no admin
+//! listener at `ADMIN_ADDR`. Deploy scripts read 2 from a gate command as
+//! "nothing to gate", which is normal on a first deploy, so a listener that
+//! accepts the connection and then fails must stay 1.
 
 use std::io::{Read, Write};
 use std::net::TcpStream;
@@ -179,7 +182,14 @@ fn admin_command(args: &[String]) -> ExitCode {
         _ => return usage(),
     };
 
-    match request(&addr, method, path, &body) {
+    let stream = match TcpStream::connect(&addr) {
+        Ok(stream) => stream,
+        Err(e) => {
+            eprintln!("game-admin: no admin listener at {addr}: {e}");
+            return ExitCode::from(2);
+        }
+    };
+    match request(stream, &addr, method, path, &body) {
         Ok((status, resp)) if (200..300).contains(&status) => {
             println!("{resp}");
             ExitCode::SUCCESS
@@ -194,8 +204,14 @@ fn admin_command(args: &[String]) -> ExitCode {
         }
     }
 }
-fn request(addr: &str, method: &str, path: &str, body: &str) -> std::io::Result<(u16, String)> {
-    let mut stream = TcpStream::connect(addr)?;
+
+fn request(
+    mut stream: TcpStream,
+    addr: &str,
+    method: &str,
+    path: &str,
+    body: &str,
+) -> std::io::Result<(u16, String)> {
     // Quiesce waits for in-flight commits (milliseconds); be generous anyway.
     stream.set_read_timeout(Some(Duration::from_secs(30)))?;
     let req = format!(

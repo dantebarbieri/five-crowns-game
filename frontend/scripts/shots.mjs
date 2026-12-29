@@ -71,6 +71,12 @@ const SCENES = {
     await page.goto('/online');
     await page.getByRole('button', { name: 'Accept' }).waitFor({ timeout: 40_000 });
   },
+  'online-guest-rated': async (page) => {
+    await signIn(page, 'guest');
+    await page.goto('/online');
+    await page.getByText('Rated', { exact: true }).click();
+    await page.getByText(/Rated games need/).scrollIntoViewIfNeeded();
+  },
   'online-lobby': async (page) => {
     await guest(page, await table(page, { rules: "Aunt Janet's Rules" }));
     await page.getByLabel('Who plays seat 3').selectOption('Warden');

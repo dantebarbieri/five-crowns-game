@@ -34,6 +34,34 @@ test('a signed-in player is matched and taken to the table', async ({ page, requ
   await expect(page.getByText('(you)')).toBeVisible();
 });
 
+test('a guest learns that rated games need a saved account before trying one', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit connects accounts in a popup');
+  const service = await signIn(page, 'guest');
+  await page.goto('/online');
+  const match = page.getByRole('region', { name: 'Find a match' });
+  const find = match.getByRole('button', { name: 'Find players' });
+  await expect(find).toBeEnabled();
+  await match.getByText('Rated', { exact: true }).click();
+  await expect(match.getByText(/Rated games need a saved account/)).toBeVisible();
+  await expect(find).toHaveCount(0);
+  await expect(match.getByRole('link', { name: 'Save account' })).toHaveAttribute('href', /\/login\?op=upgrade/);
+  expect(service.queued).toBeNull();
+  await match.getByText('Casual', { exact: true }).click();
+  await find.click();
+  await expect(page.getByText('Looking for players…')).toBeVisible();
+});
+
+test('a refused rated game says why', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'WebKit connects accounts in a popup');
+  const service = await signIn(page);
+  service.refuse = true;
+  await page.goto('/online');
+  const match = page.getByRole('region', { name: 'Find a match' });
+  await match.getByText('Rated', { exact: true }).click();
+  await match.getByRole('button', { name: 'Find players' }).click();
+  await expect(match.getByRole('alert')).toContainText('They need a saved account');
+});
+
 for (const late of [false, true]) {
   const when = late ? ' even if it ends before the account connects' : '';
   test(`a finished game against a bot goes to the account’s history${when}`, async ({ page, browserName }) => {

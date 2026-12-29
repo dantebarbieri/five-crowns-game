@@ -246,6 +246,36 @@ test('a party link brings everyone to one table', async ({ browser }) => {
   for (const { context } of [ann, ben, eve]) await context.close();
 });
 
+test('someone whose seat was freed while they were away is seated again', async ({ browser }) => {
+  const link = `/party/${crypto.randomUUID()}`;
+  const [ann, ben] = await Promise.all(['Ann', 'Ben'].map((name) => person(browser, name)));
+  await ann.page.goto(link);
+  await expect(ann.page.getByText('(you)')).toBeVisible();
+  let away = false;
+  let drop = () => {};
+  await ben.page.routeWebSocket(/\/api\/rooms\//, (page) => {
+    if (away) return void page.close({ code: 3000 });
+    const server = page.connectToServer();
+    drop = () => void page.close({ code: 3000 }).then(() => server.close());
+  });
+  await ben.page.goto(link);
+  await expect(ben.page.getByText('(you)')).toBeVisible();
+
+  away = true;
+  drop();
+  await expect(ann.page.getByText('Not connected')).toBeVisible();
+  await expect(ben.page.getByText('You are offline. Reconnecting…')).toBeVisible();
+  await ann.page.getByRole('button', { name: 'Remove Ben' }).click();
+  await expect(ann.page.getByRole('button', { name: 'Remove Ben' })).toHaveCount(0);
+
+  away = false;
+  await ben.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(ann.page.getByRole('button', { name: 'Remove Ben' })).toBeVisible();
+  await expect(ben.page.getByText('(you)')).toBeVisible();
+  await expect(ben.page.getByText('You are offline. Reconnecting…')).toHaveCount(0);
+  for (const { context } of [ann, ben]) await context.close();
+});
+
 test('the host can remove someone, who is told why', async ({ browser }) => {
   const ann = await person(browser, 'Ann');
   const ben = await person(browser, 'Ben');

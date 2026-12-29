@@ -43,6 +43,8 @@ pub const PAUSED: &str = "paused";
 pub const STALE: &str = "stale";
 
 const LOBBY_KICK: Duration = Duration::from_secs(60);
+/// People waiting for a party go back to their messages, or lock their phone.
+const PARTY_LOBBY_KICK: Duration = Duration::from_secs(600);
 const HOST_PROMOTE: Duration = Duration::from_secs(10);
 const SPECTATOR_KICK: Duration = Duration::from_secs(300);
 /// How often to look again while something other than the clock may change.
@@ -409,6 +411,7 @@ impl Room {
             last_replay_ref: self.last_replay_ref.clone(),
             ledger: self.ledger,
             queue: self.queue.as_ref().map(|q| q.status.label().to_string()),
+            party: self.party,
         }
     }
 
@@ -503,9 +506,10 @@ impl Room {
         }
         // Matchmaking seats stay reserved until the join deadline.
         if self.phase == RoomPhase::Lobby && self.queue.is_none() {
+            let limit = self.party.map_or(LOBBY_KICK, |_| PARTY_LOBBY_KICK);
             for i in 0..self.players.len() {
                 let p = &self.players[i];
-                if i != self.creator && p.is_human() && gone_for(p.disconnected_at, LOBBY_KICK) {
+                if i != self.creator && p.is_human() && gone_for(p.disconnected_at, limit) {
                     dropped.extend(self.players[i].session_token.take());
                     self.players[i] = PlayerSlot::empty();
                     self.room_changed();

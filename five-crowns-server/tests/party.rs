@@ -3,7 +3,7 @@
 mod common;
 
 use std::net::SocketAddr;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::*;
 use five_crowns_server::limits;
@@ -138,6 +138,36 @@ async fn a_browser_gets_its_own_place_back() {
     let (_, back) = post(addr, &path, again).await;
     assert_eq!(back["player_index"], 1);
     assert_ne!(back["session_token"], json!(session));
+}
+
+#[tokio::test]
+async fn someone_away_keeps_their_seat_for_ten_minutes_unless_the_host_removes_it() {
+    let lobby = instant(Lobby::new(10));
+    let party = Uuid::new_v4();
+    let (code, ..) = lobby.join_party(party, "Mom", None, None).await.unwrap();
+    let (_, dad, ..) = lobby.join_party(party, "Dad", None, None).await.unwrap();
+    let room = lobby.get_room(&code).unwrap();
+    room.lock().await.connect(Role::Seat(0));
+    let away = |secs| Some(Instant::now() - Duration::from_secs(secs));
+
+    room.lock().await.players[1].disconnected_at = away(590);
+    lobby.housekeeping().await;
+    let session = Some(dad.as_str());
+    let back = lobby.join_party(party, "Dad", session, None).await.unwrap();
+    assert!(back.1 == dad && back.2 == Some(1));
+
+    room.lock().await.players[1].disconnected_at = away(601);
+    lobby.housekeeping().await;
+    assert_eq!(lobby.party_room(party), Some(code));
+    let back = lobby.join_party(party, "Dad", session, None).await.unwrap();
+    assert!(back.1 != dad && back.2 == Some(1));
+
+    // The game need not wait for him.
+    let mut g = room.lock().await;
+    g.kick_player(1).unwrap();
+    g.configure_slot(1, "Bot:Greedy").unwrap();
+    g.set_num_players(2).unwrap();
+    g.start_game(None).unwrap();
 }
 
 #[tokio::test]

@@ -160,6 +160,9 @@ pub struct RoomLobbyState {
     /// Matchmaking room: "waiting", "starting" or "playing".
     #[serde(skip_serializing_if = "Option::is_none")]
     pub queue: Option<String>,
+    /// The party link that opened the room, for getting back into it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub party: Option<uuid::Uuid>,
 }
 
 #[derive(Deserialize)]

@@ -354,13 +354,24 @@ the publisher.
   the motion, `playMs` shortens or skips it, reduced motion turns it off, and a
   face-down card never gets it, so a hidden draw gives nothing away.
 
+### Focus
+
+A browser takes the focus off a button that is disabled or removed and leaves it nowhere, so
+the keyboard starts over at the top of the page. `frontend/src/lib/keep-focus.ts` handles both
+for the whole app, before the next frame is drawn. A button disabled while focused stays
+focusable but does nothing until the focus moves on (`aria-disabled`). When a focused control
+is removed, the focus goes to the nearest `data-focus-home`: the hand, the results heading or
+the simulator's main button, and otherwise the page. A test plays a whole game by keyboard and
+checks the focus in every frame.
+
 ### Performance
 
 - **Nothing runs at rest.** A test checks that a table waiting for a move has no animations
   and changes nothing on the page.
 - **Card effects are cheap to paint.** Dark mode dims cards with a flat overlay, not a CSS
-  filter, and each card has one shadow. Without a GPU every card is painted by the
-  processor, and shadows were the largest part of that after the art.
+  filter, and card shadows are not blurred. On the CI runner, which has no GPU, WebKit needed
+  635 ms to repaint a full table with blurred shadows and 189 ms without them. Card art and
+  a filter on every card made almost no difference there.
 - With the processor slowed to a sixth in Chromium, a draw with seven players and 14 cards
   blocks the page for 17 ms, and nothing takes longer than 50.
 
@@ -379,3 +390,9 @@ crate's test double. `node scripts/shots.mjs` retakes the review screenshots.
 Whole games run with reduced motion, and a shorter test covers normal motion. Long games
 log each round with its time per turn, so a slow run can be told from a stuck one. CI gives
 WebKit a runner of its own and keeps traces when a test fails.
+
+The browser tests build the server with the `fixed-deal` feature, so every online game is the
+same deal and the length of a test does not depend on luck. The feature is off by default and
+does not compile in a release build, which is what the image uses. WebKit has no GPU on the CI
+runner and took 3 to 4 seconds a turn there while card shadows were still blurred, so its
+two-person games get ten minutes.

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { signIn } from './accounts-stub';
-import { hand, takeTurn } from './helpers';
+import { BOTS, deal, hand, prepare, takeTurn, YOU } from './helpers';
 
 test('a signed-in player is matched and taken to the table', async ({ page, request, browserName }) => {
   test.skip(browserName === 'webkit', 'WebKit connects accounts in a popup');
@@ -34,26 +34,27 @@ test('a signed-in player is matched and taken to the table', async ({ page, requ
   await expect(page.getByText('(you)')).toBeVisible();
 });
 
-test('a finished game against a bot goes to the account’s history', async ({ page, browserName }) => {
-  test.skip(browserName === 'webkit', 'WebKit connects accounts in a popup');
-  test.setTimeout(120_000);
-  const service = await signIn(page);
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      'five-crowns.setup',
-      '{"rules":"standard","seats":[{"name":"You","strategy":null},{"name":"Mia","strategy":"Warden"}]}',
-    );
-    localStorage.setItem('five-crowns.settings', '{"speed":"instant"}');
+for (const late of [false, true]) {
+  const when = late ? ' even if it ends before the account connects' : '';
+  test(`a finished game against a bot goes to the account’s history${when}`, async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'WebKit connects accounts in a popup');
+    test.setTimeout(120_000);
+    const service = await signIn(page);
+    service.up = !late;
+    await prepare(page, 'standard', [YOU, BOTS[0]]);
+    await deal(page);
+    const again = page.getByRole('button', { name: 'Play again' });
+    for (let i = 0; i < 5000 && !(await again.isVisible()); i += 1) {
+      const next = page.getByRole('button', { name: /^Deal round/ });
+      if (await next.isVisible()) await next.click();
+      else if (await hand(page).count()) await takeTurn(page);
+    }
+    if (late) {
+      expect(service.saved).toHaveLength(0);
+      service.up = true;
+      await page.goto('/');
+    }
+    await expect.poll(() => service.saved.length).toBe(1);
+    expect(service.saved[0]).toMatchObject({ schema: 1, human_seat: 0, record: { rules: 'standard' } });
   });
-  await page.goto('/play');
-  await expect(page.getByText('Robin')).toBeVisible();
-  await page.getByRole('button', { name: 'Deal the first round' }).click();
-  const again = page.getByRole('button', { name: 'Play again' });
-  for (let i = 0; i < 5000 && !(await again.isVisible()); i += 1) {
-    const next = page.getByRole('button', { name: /^Deal round/ });
-    if (await next.isVisible()) await next.click();
-    else if (await hand(page).count()) await takeTurn(page);
-  }
-  await expect.poll(() => service.saved.length).toBe(1);
-  expect(service.saved[0]).toMatchObject({ schema: 1, human_seat: 0, record: { rules: 'standard' } });
-});
+}

@@ -6,6 +6,7 @@ import { inspectSave } from '@/lib/engine';
 import type { GameSeed, PlayerAction, Seat } from '@/types';
 
 const KEY = 'five-crowns.history-queue';
+const OWNER_KEY = 'five-crowns.history-owner';
 const MAX_WAITING = 50;
 const BASE_MS = 30_000;
 const MAX_MS = 60 * 60_000;
@@ -23,6 +24,8 @@ export interface Submission {
 
 interface Waiting {
   submission: Submission;
+  /** The account it belongs to, or null while nobody has connected yet. */
+  owner: string | null;
   tries: number;
   next: number;
 }
@@ -61,10 +64,34 @@ function store(list: Waiting[]) {
   }
 }
 
-export function enqueue(submission: Submission): void {
+interface Player {
+  id: string;
+  kind: string;
+}
+
+/**
+ * Keep a finished game for its player's history. If no account has connected
+ * yet, it belongs to whoever was signed in here last, or else to the next
+ * account that connects. Guests have no history.
+ */
+export function enqueue(submission: Submission, player: Player | null): void {
+  if (player && player.kind !== 'full') return;
   const list = waiting();
   if (list.some((w) => w.submission.client_game_id === submission.client_game_id)) return;
-  store([...list, { submission, tries: 0, next: 0 }]);
+  const owner = player?.id ?? localStorage.getItem(OWNER_KEY);
+  store([...list, { submission, owner, tries: 0, next: 0 }]);
+}
+
+/** An account has connected, which settles whose the unclaimed games are. */
+export function claim(player: Player): void {
+  const full = player.kind === 'full';
+  try {
+    if (full) localStorage.setItem(OWNER_KEY, player.id);
+    else localStorage.removeItem(OWNER_KEY);
+  } catch {
+    // Without it, games played before connecting wait for the next account.
+  }
+  store(waiting().flatMap((w) => (w.owner ? [w] : full ? [{ ...w, owner: player.id }] : [])));
 }
 
 /** Whether the server is done with a submission, whatever it decided. */
@@ -85,12 +112,12 @@ async function deliver(submission: Submission, getToken: (force?: boolean) => Pr
 
 let running = false;
 
-/** Send everything that is due, one at a time. */
-export async function flush(getToken: (force?: boolean) => Promise<string | null>): Promise<void> {
+/** Send everything of this account's that is due, one at a time. */
+export async function flush(owner: string, getToken: (force?: boolean) => Promise<string | null>): Promise<void> {
   if (running) return;
   running = true;
   try {
-    for (const { submission } of waiting().filter((w) => w.next <= Date.now())) {
+    for (const { submission } of waiting().filter((w) => w.owner === owner && w.next <= Date.now())) {
       const id = submission.client_game_id;
       const done = await deliver(submission, getToken).catch(() => false);
       store(

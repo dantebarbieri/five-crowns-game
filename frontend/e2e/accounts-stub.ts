@@ -17,6 +17,8 @@ export async function signIn(page: Page) {
     state: { state: 'none' } as Record<string, unknown>,
     queued: null as unknown,
     saved: [] as unknown[],
+    /** While false, the accounts service cannot be reached. */
+    up: true,
   };
   await page.route('**/api/meta', async (route) => {
     const meta = await (await route.fetch()).json();
@@ -40,6 +42,7 @@ export async function signIn(page: Page) {
       'Access-Control-Allow-Headers': '*, Authorization, Content-Type, Last-Event-ID',
       'Access-Control-Allow-Methods': 'GET, POST, DELETE',
     };
+    if (!service.up) return route.abort();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     if (pathname === '/frame') return route.fulfill({ contentType: 'text/html', body: FRAME });
     if (pathname === '/v1/events') return route.fulfill({ headers, contentType: 'text/event-stream', body: ':\n\n' });

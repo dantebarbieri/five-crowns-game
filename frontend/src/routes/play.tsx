@@ -196,28 +196,30 @@ export function PlayRoute() {
                       ) : (
                         <User aria-hidden className="size-5 shrink-0 text-primary" />
                       )}
-                      <Input
-                        className="grow basis-20"
-                        aria-label={`Name of player ${i + 1}`}
-                        value={seat.name}
-                        maxLength={16}
-                        onChange={(e) => setSeat(i, { name: e.target.value })}
-                      />
-                      <NativeSelect
-                        className="grow basis-44"
-                        aria-label={`Who plays seat ${i + 1}`}
-                        value={seat.strategy ?? ''}
-                        onChange={(e) => setSeat(i, { strategy: e.target.value || null })}
-                      >
-                        <option value="">Person</option>
-                        <optgroup label="Bots">
-                          {rules.strategies.map((s) => (
-                            <option key={s.name} value={s.name}>
-                              {s.name}, {level(s.name, rules.id)}
-                            </option>
-                          ))}
-                        </optgroup>
-                      </NativeSelect>
+                      <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+                        <Input
+                          className="grow basis-20"
+                          aria-label={`Name of player ${i + 1}`}
+                          value={seat.name}
+                          maxLength={16}
+                          onChange={(e) => setSeat(i, { name: e.target.value })}
+                        />
+                        <NativeSelect
+                          className="grow basis-40"
+                          aria-label={`Who plays seat ${i + 1}`}
+                          value={seat.strategy ?? ''}
+                          onChange={(e) => setSeat(i, { strategy: e.target.value || null })}
+                        >
+                          <option value="">Person</option>
+                          <optgroup label="Bots">
+                            {rules.strategies.map((s) => (
+                              <option key={s.name} value={s.name}>
+                                {s.name}, {level(s.name, rules.id)}
+                              </option>
+                            ))}
+                          </optgroup>
+                        </NativeSelect>
+                      </div>
                       <Button
                         variant="ghost"
                         size="icon"

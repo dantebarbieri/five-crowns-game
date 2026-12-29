@@ -173,12 +173,6 @@ impl Lobby {
                 Some((i, p.session_token.clone().filter(|_| mine)?))
             })
         {
-            // Matchmaking seats start with a placeholder name.
-            if room.queue.is_some() && room.phase == RoomPhase::Lobby {
-                room.players[slot].name =
-                    display_name("", account, room.players[slot].name.clone());
-                room.room_changed();
-            }
             return Ok((token, slot));
         }
 

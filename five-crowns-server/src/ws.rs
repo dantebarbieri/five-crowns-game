@@ -14,7 +14,7 @@ use game_accounts::protocol::EventEnvelope;
 use tokio::sync::broadcast;
 
 use crate::AppState;
-use crate::limits::{Limiter, MESSAGE_WINDOW};
+use crate::limits::{Limiter, MESSAGE_WINDOW, clean_name};
 use crate::messages::{ClientMessage, ServerMessage};
 use crate::room::{PAUSED, Revision, Role, RoomPhase, STALE, SharedRoom, Tick};
 use crate::store::PAUSED_RETRY_MS;
@@ -105,6 +105,15 @@ pub async fn handle_ws(ws: WebSocket, state: AppState, code: String) {
             drop(g);
             return send_close(&mut tx, &mut rx, GONE).await;
         };
+        // Matchmaking knows accounts, not names, so its seats start with a placeholder.
+        if let (Role::Seat(i), Some((player, _))) = (&role, &authed)
+            && g.queue.is_some()
+            && g.phase == RoomPhase::Lobby
+            && let Some(name) = clean_name(&player.name)
+        {
+            g.players[*i].name = name;
+            g.room_changed();
+        }
         (g.connect(role), g.subscribe())
     };
     crate::queue::maybe_start(&state, &room).await;

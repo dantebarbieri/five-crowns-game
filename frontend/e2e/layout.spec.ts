@@ -22,6 +22,25 @@ test.beforeEach(({}, { project }) => {
   test.skip(project.name.startsWith('desktop'), 'Only for phones');
 });
 
+/** Waits until cards have slid to their new places, however slow the machine. */
+async function settled(page: Page) {
+  await page.waitForTimeout(100);
+  await page.evaluate(async () => {
+    const places = () =>
+      [...document.querySelectorAll('.hand-card, .playing-card')]
+        .map((el) => el.getBoundingClientRect())
+        .map((box) => [box.x, box.y, box.width].map(Math.round).join())
+        .join(' ');
+    const until = performance.now() + 5000;
+    for (let last = places(), still = 0; still < 5 && performance.now() < until; ) {
+      await new Promise((done) => setTimeout(done, 100));
+      const now = places();
+      still = now === last ? still + 1 : 0;
+      last = now;
+    }
+  });
+}
+
 /** Turns one page through every size, as turning a phone does, and lists what is wrong. */
 async function findings(page: Page) {
   const all: string[] = [];
@@ -34,8 +53,7 @@ async function findings(page: Page) {
         ),
       inset,
     );
-    // Cards slide to their new places.
-    await page.waitForTimeout(400);
+    await settled(page);
     for (const f of await page.evaluate(audit)) all.push(`${width}x${height} ${f.kind}: ${f.what}, ${f.detail}`);
   }
   return all;

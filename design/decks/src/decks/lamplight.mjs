@@ -117,7 +117,8 @@ export default {
       P('M100 350V312L158 288L216 312V350Z', '#E0465F') + P('M129 350V300L158 288L187 300V350Z', '#fff') + P('M146 350V322Q158 300 170 322V350Z', '#0E0A24') + P('M0 342H250V350H0Z', '#241C52')
   },
   back() {
-    const on = (c, r) => [0, 7, 11, 13, 18, 22, 24, 29, 34].includes(r * 5 + c), k = 45
-    return R(0, 0, W, H, '#1D1840') + times(35, (i) => { const c = i % 5, r = Math.floor(i / 5), x = 12.5 + c * k + 5, y = 17.5 + r * k + 3, l = on(c, r) || on(4 - c, 6 - r); return R(x, y, 35, 39, l ? '#FFD466' : '#2F2862', 3) + L(`M${x + 17.5} ${y + 2}v35M${x + 2} ${y + 19.5}h31`, '#1D1840', 3) + (l && (i % 4 === 1) ? P(`M${x + 6} ${y + 39}q0-16 11-16t11 16Z`, '#B8641C') : '') })
+    // Mirrored both ways, so the lit windows never join into a figure.
+    const on = (c, r) => ['.x.x.', '..x..', 'x...x', '.x.x.', 'x...x', '..x..', '.x.x.'][r][c] === 'x', k = 45
+    return R(0, 0, W, H, '#1D1840') + times(35, (i) => { const c = i % 5, r = Math.floor(i / 5), x = 12.5 + c * k + 5, y = 17.5 + r * k + 3, l = on(c, r); return R(x, y, 35, 39, l ? '#FFD466' : '#2F2862', 3) + L(`M${x + 17.5} ${y + 2}v35M${x + 2} ${y + 19.5}h31`, '#1D1840', 3) + (l && i % 4 === 1 ? P(`M${x + 6} ${y + 39}q0-16 11-16t11 16Z`, '#B8641C') : '') })
   },
 }

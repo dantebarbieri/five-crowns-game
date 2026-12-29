@@ -345,7 +345,9 @@ the publisher.
   large suit.
 - **Hands** use one fanned row while each card shows at least 40 px, and two rows
   otherwise. At 390 px, 14 cards have strips about 40 to 49 px wide. Rows break at
-  a meld boundary when one is near the middle.
+  a meld boundary when one is near the middle. When that is higher than the space the
+  table leaves, `layoutHand` picks smaller cards and closer rows instead, never under a strip
+  of 32 px, and keeps every corner in view.
 - **Input**: tap or Space selects, dragging moves, arrow keys move focus, Alt with
   arrow keys moves the card. Moves are announced to screen readers.
 - **State** never depends on color alone: selected cards rise and get a tick,
@@ -354,6 +356,9 @@ the publisher.
 - **Table.** Opponents sit left to right in turn order, starting with the player after
   you. "After you" and "Before you" mark the two who matter most, and the current player
   is outlined and labeled. Seven players and 14 cards fit 390 by 660 without scrolling.
+- **Phones on their side** (less than 440 px high) put the piles and buttons to the left of
+  the hand. Melds on the table open in a sheet there, as on every phone. Everything a turn
+  needs is on screen from 568 by 320 up, unless a match is found during a game at that size.
 - **Pick-ups** are listed since your last turn, with the card and whose pile it left, and
   the card travels to the player who took it.
 - **Pictures move once** when a card is drawn, discarded or turns wild, then rest.
@@ -361,6 +366,19 @@ the publisher.
   Art is built from `part-*` groups that CSS animates by `data-play`. Nothing waits for
   the motion, `playMs` shortens or skips it, reduced motion turns it off, and a
   face-down card never gets it, so a hidden draw gives nothing away.
+
+### Phones
+
+- **Targets** are at least 44 px for a finger (`touch:`, `pointer: coarse`) and stay compact
+  for a mouse. Fields keep 16 px text on touch screens, or iOS zooms in.
+- **Safe areas** go through `--inset-top` and its siblings in `index.css`, so that tests can
+  pretend to have a notch.
+- **Messages that follow the player**, such as a found match, come after the page and stick to
+  the bottom of the window. `--bars` is their height, and a game makes itself that much shorter,
+  so nothing is ever underneath them.
+- **Dialogs** never exceed the window. Their content scrolls and the way out stays put.
+- **Where the page scrolls**, as with text at 200%, a finger moving up or down on a card
+  scrolls, and one moving sideways picks the card up.
 
 ### Focus
 
@@ -394,6 +412,10 @@ A whole game is played by keyboard alone, and every page is checked for contrast
 themes and for fit with text at 200%. A stand-in for the accounts
 service covers matchmaking and history in Chromium; the server's own tests use the accounts
 crate's test double. `node scripts/shots.mjs` retakes the review screenshots.
+
+`e2e/audit.ts` measures a page for things that overlap, stick out, are cut off, too small to
+tap or covered. `layout.spec.ts` runs it on the main states at four sizes of phone, and
+`node scripts/sweep.mjs <out> <webkit|chromium> [filter] [large]` on every state at ten.
 
 Whole games run with reduced motion, and a shorter test covers normal motion. Long games
 log each round with its time per turn, so a slow run can be told from a stuck one. CI gives

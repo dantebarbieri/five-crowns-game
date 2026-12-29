@@ -177,6 +177,24 @@ pub struct JoinRoomRequest {
     pub player_name: String,
 }
 
+/// Opening a party link.
+#[derive(Deserialize)]
+pub struct PartyRequest {
+    #[serde(default)]
+    pub player_name: String,
+    /// The place this browser already holds at the party's table, if any.
+    #[serde(default)]
+    pub session_token: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct PartyResponse {
+    #[serde(flatten)]
+    pub seat: SeatResponse,
+    /// The caller opened the table and hosts it.
+    pub created: bool,
+}
+
 #[derive(Serialize)]
 pub struct SeatResponse {
     pub room_code: String,

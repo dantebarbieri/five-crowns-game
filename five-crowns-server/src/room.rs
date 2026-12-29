@@ -184,6 +184,8 @@ pub struct Room {
     pub accounts: Option<Arc<Accounts>>,
     /// Set for rooms created by accounts matchmaking.
     pub queue: Option<crate::queue::QueueInfo>,
+    /// Set for rooms opened by a party link.
+    pub party: Option<Uuid>,
 
     pub game: Option<Game>,
     /// Secret until the game is over.
@@ -273,6 +275,7 @@ impl Room {
             store,
             accounts,
             queue: None,
+            party: None,
             game: None,
             seed: GameSeed::Number(0),
             action_log: Vec::new(),
@@ -749,6 +752,7 @@ impl Room {
             started_at: Some(game_accounts::client::unix_now()),
             forfeits: Vec::new(),
             human_actions: 0,
+            party: self.party,
         };
         let rec = GameRoomRecord {
             local_ref: local_ref.to_string(),
@@ -848,6 +852,7 @@ impl Room {
             started_at: self.started_at,
             forfeits: self.forfeits.clone(),
             human_actions: self.human_actions,
+            party: self.party,
         }
     }
 

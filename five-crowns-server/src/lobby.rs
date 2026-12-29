@@ -3,14 +3,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use dashmap::DashMap;
+use dashmap::mapref::entry::Entry;
 use game_accounts::auth::Player;
 use game_accounts::protocol::{AbandonReason, Terminal};
 use rand::RngExt;
 use tokio::sync::Mutex;
+use uuid::Uuid;
 
 use crate::accounts::Accounts;
 use crate::limits::{MAX_SPECTATORS, clean_name};
-use crate::room::{PlayerSlot, Room, RoomPhase, SharedRoom, SlotAccount, Spectator, Timing};
+use crate::room::{
+    MAX_PLAYERS, PlayerSlot, Role, Room, RoomPhase, SharedRoom, SlotAccount, Spectator, Timing,
+};
 use crate::session::SessionToken;
 use crate::store::{self, LedgerStage, Store};
 
@@ -23,6 +27,11 @@ const IDLE_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 pub const UPDATING: &str = "updating";
 pub const NO_ROOM: &str = "There is no room with that code";
 
+/// What a party link opens. Every seat is there from the start, so nobody is
+/// turned away; the host drops the empty ones before dealing.
+const PARTY_SEATS: usize = MAX_PLAYERS;
+const PARTY_RULES: &str = "standard";
+
 pub struct Lobby {
     pub rooms: DashMap<String, SharedRoom>,
     /// Session token → room code. What the token stands for there (a seat or a
@@ -33,7 +42,9 @@ pub struct Lobby {
     /// Accounts integration; `None` (the default) keeps anonymous play.
     pub accounts: Option<Arc<Accounts>>,
     /// Matchmaking `request_id` → room code, for idempotent `CreateRoom`.
-    pub queue_requests: DashMap<uuid::Uuid, String>,
+    pub queue_requests: DashMap<Uuid, String>,
+    /// Party id → room code, for as long as the room is open.
+    pub parties: DashMap<Uuid, String>,
     /// Deploy drain (`game-admin drain on`): no new rooms, live games
     /// continue untouched.
     pub draining: AtomicBool,
@@ -68,6 +79,7 @@ impl Lobby {
             store,
             accounts: None,
             queue_requests: DashMap::new(),
+            parties: DashMap::new(),
             draining: AtomicBool::new(false),
             timing: Timing::default(),
         }
@@ -138,9 +150,21 @@ impl Lobby {
         rules: &str,
         account: Option<&Player>,
     ) -> Result<(String, SessionToken, usize), String> {
+        self.open_room(player_name, num_players, rules, account, None)
+    }
+
+    fn open_room(
+        &self,
+        player_name: &str,
+        num_players: usize,
+        rules: &str,
+        account: Option<&Player>,
+        party: Option<Uuid>,
+    ) -> Result<(String, SessionToken, usize), String> {
         self.check_capacity()?;
         let code = self.generate_code();
         let mut room = self.new_room(code.clone(), rules, num_players)?;
+        room.party = party;
         let token = SessionToken::new();
         room.players[0] = PlayerSlot::human(
             display_name(player_name, account, "Player 1".into()),
@@ -194,6 +218,73 @@ impl Lobby {
         self.sessions
             .insert(token.as_str().to_string(), code.to_string());
         Ok((token, slot))
+    }
+
+    /// The open room of a party link.
+    pub fn party_room(&self, party: Uuid) -> Option<String> {
+        let code = self.parties.get(&party)?.clone();
+        self.rooms.contains_key(&code).then_some(code)
+    }
+
+    /// Take a seat at the party's room, opening one if there is none. `session`
+    /// gets back the place it holds there. Returns `(room_code, session_token,
+    /// seat, created)`, without a seat for someone who was watching.
+    pub async fn join_party(
+        &self,
+        party: Uuid,
+        player_name: &str,
+        session: Option<&str>,
+        account: Option<&Player>,
+    ) -> Result<(String, SessionToken, Option<usize>, bool), String> {
+        loop {
+            // The entry stays locked while a room is opened, so people who
+            // arrive together get the same one.
+            let code = match self.parties.entry(party) {
+                Entry::Occupied(e) if self.rooms.contains_key(e.get()) => e.get().clone(),
+                entry => {
+                    let (code, token, seat) = self.open_room(
+                        player_name,
+                        PARTY_SEATS,
+                        PARTY_RULES,
+                        account,
+                        Some(party),
+                    )?;
+                    entry.insert(code.clone());
+                    return Ok((code, token, Some(seat), true));
+                }
+            };
+            if let Some(session) = session
+                && let Some(seat) = self.held_place(&code, session, account).await
+            {
+                return Ok((code, session.to_string().into(), seat, false));
+            }
+            match self.join_room(&code, player_name, account).await {
+                // It closed in the meantime, so open another.
+                Err(e) if e == NO_ROOM => {}
+                joined => return joined.map(|(token, seat)| (code, token, Some(seat), false)),
+            }
+        }
+    }
+
+    /// The seat `session` holds in a room, or `Some(None)` if it is watching.
+    /// A different signed-in account does not get it.
+    async fn held_place(
+        &self,
+        code: &str,
+        session: &str,
+        account: Option<&Player>,
+    ) -> Option<Option<usize>> {
+        let room = self.session_room(session, code)?;
+        let room = room.lock().await;
+        let (seat, owner) = match room.role_of(session)? {
+            Role::Seat(i) => (Some(i), room.players[i].account),
+            Role::Spectator(i) => (None, room.spectators[i].account),
+        };
+        let theirs = match (owner, account) {
+            (Some(owner), Some(player)) => owner.id == player.id,
+            _ => true,
+        };
+        (room.closed.is_none() && theirs).then_some(seat)
     }
 
     /// Join a room to watch, at any time.
@@ -277,6 +368,10 @@ impl Lobby {
         self.rooms.remove(&room.code);
         if let Some(q) = &room.queue {
             self.queue_requests.remove(&q.request_id);
+        }
+        if let Some(party) = room.party {
+            // Someone may already have opened the party's next room.
+            self.parties.remove_if(&party, |_, code| *code == room.code);
         }
     }
 

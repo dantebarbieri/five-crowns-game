@@ -217,6 +217,35 @@ test('the table can be sent again while cards are moving', async ({ browser }) =
   await ann.context.close();
 });
 
+test('a party link brings everyone to one table', async ({ browser }) => {
+  const link = `/party/${crypto.randomUUID()}`;
+  const [ann, ben, eve] = await Promise.all(['Ann', 'Ben', 'Eve'].map((name) => person(browser, name)));
+  await Promise.all([ann.page.goto(`${link}#name=Mom`), ben.page.goto(link)]);
+  for (const { page } of [ann, ben]) {
+    await page.waitForURL(/\/rooms\/[^#]+$/);
+    await expect(page.getByText('(you)')).toBeVisible();
+    await expect(page.getByText('Open seat', { exact: true }).locator('visible=true')).toHaveCount(5);
+  }
+  expect(ann.page.url()).toBe(ben.page.url());
+  await expect(ben.page.getByText('Mom', { exact: true })).toBeVisible();
+
+  // Opening it again is no second seat.
+  await ben.page.goto(link);
+  await expect(ben.page.getByText('(you)')).toBeVisible();
+  const [host, guest] = (await ann.page.getByRole('button', { name: 'Remove open seats' }).count())
+    ? [ann, ben]
+    : [ben, ann];
+  await host.page.getByRole('button', { name: 'Remove open seats' }).click();
+  await start(host.page);
+  await expect(hand(guest.page)).toHaveCount(3);
+
+  await eve.page.goto(link);
+  await expect(eve.page.getByRole('alert')).toContainText('That game has already started');
+  await eve.page.getByRole('button', { name: 'Just watch' }).click();
+  await expect(eve.page.getByText('You are watching.')).toBeVisible();
+  for (const { context } of [ann, ben, eve]) await context.close();
+});
+
 test('the host can remove someone, who is told why', async ({ browser }) => {
   const ann = await person(browser, 'Ann');
   const ben = await person(browser, 'Ben');

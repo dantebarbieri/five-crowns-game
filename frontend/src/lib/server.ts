@@ -28,6 +28,12 @@ export interface SeatGrant {
   player_index?: number;
 }
 
+/** What a party link leads to. */
+export interface PartyGrant extends SeatGrant {
+  /** This browser opened the table. */
+  created: boolean;
+}
+
 export interface MyRoom {
   room_code: string;
   phase: RoomInfo['phase'];
@@ -168,5 +174,7 @@ export function forgetRoom(code: string): void {
   store(ROOMS_KEY, JSON.stringify(sessions().filter(([c]) => c !== code)));
 }
 
+/** The longest name the server keeps. */
+export const MAX_NAME = 20;
 export const savedName = () => localStorage.getItem(NAME_KEY) ?? '';
 export const saveName = (name: string) => store(NAME_KEY, name.trim());

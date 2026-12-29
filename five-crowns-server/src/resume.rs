@@ -52,6 +52,9 @@ pub fn restore_rooms(lobby: &Lobby) -> Vec<SharedRoom> {
                         .sessions
                         .insert(token.as_str().to_string(), rec.room_code.clone());
                 }
+                if let Some(party) = room.party {
+                    lobby.parties.insert(party, rec.room_code.clone());
+                }
                 tracing::info!(
                     room = %rec.room_code,
                     local_ref = %rec.local_ref,
@@ -227,6 +230,7 @@ fn rebuild_room(lobby: &Lobby, rec: &GameRoomRecord) -> Result<Room, String> {
     room.started_at = cfg.started_at;
     room.forfeits = cfg.forfeits.clone();
     room.human_actions = cfg.human_actions;
+    room.party = cfg.party;
     room.local_ref = Some(rec.local_ref.clone());
     for (seat, text) in lobby.store.arrangements(&rec.local_ref).unwrap_or_default() {
         if let (Some(slot), Ok(kept)) =

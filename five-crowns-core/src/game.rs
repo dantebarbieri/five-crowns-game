@@ -613,6 +613,44 @@ impl Game {
         }
     }
 
+    /// Reshuffle everything `viewer` cannot see: the deck and the cards others
+    /// are not known to hold.
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn scramble_hidden(&mut self, viewer: Option<usize>, seed: u64) {
+        use rand::SeedableRng;
+        let round = &mut self.round;
+        let hidden_draw = round
+            .drawn
+            .filter(|d| d.source == DrawSource::Deck && viewer != Some(self.current));
+        let mut pool = std::mem::take(&mut round.deck);
+        let deck_len = pool.len();
+        let mut fixed = Vec::new();
+        for (player, hand) in round.hands.iter_mut().enumerate() {
+            if viewer == Some(player) {
+                fixed.push((hand.clone(), 0));
+                continue;
+            }
+            let mut hidden = std::mem::take(hand);
+            for &card in &round.known[player] {
+                if let Some(at) = hidden.iter().position(|&c| c == card) {
+                    hidden.remove(at);
+                }
+            }
+            fixed.push((round.known[player].clone(), hidden.len()));
+            pool.append(&mut hidden);
+        }
+        pool.shuffle(&mut ChaCha12Rng::seed_from_u64(seed));
+        round.deck = pool.split_off(pool.len() - deck_len);
+        for (hand, (mut known, hidden)) in round.hands.iter_mut().zip(fixed) {
+            known.extend(pool.drain(..hidden));
+            *hand = known;
+        }
+        if let Some(mut drawn) = hidden_draw {
+            drawn.card = *round.hands[self.current].last().unwrap();
+            round.drawn = Some(drawn);
+        }
+    }
+
     pub fn winners(&self) -> Vec<usize> {
         if self.is_over() {
             self.rules.winners(&self.totals)
@@ -775,43 +813,6 @@ mod tests {
     use super::*;
     use crate::rules::RULES_IDS;
     use crate::strategies::strategies_for;
-    use rand::SeedableRng;
-
-    /// Reshuffle everything `viewer` cannot see: the deck and the cards others
-    /// are not known to hold.
-    fn scramble_hidden(game: &mut Game, viewer: Option<usize>, seed: u64) {
-        let round = &mut game.round;
-        let hidden_draw = round
-            .drawn
-            .filter(|d| d.source == DrawSource::Deck && viewer != Some(game.current));
-        let mut pool = std::mem::take(&mut round.deck);
-        let deck_len = pool.len();
-        let mut fixed = Vec::new();
-        for (player, hand) in round.hands.iter_mut().enumerate() {
-            if viewer == Some(player) {
-                fixed.push((hand.clone(), 0));
-                continue;
-            }
-            let mut hidden = std::mem::take(hand);
-            for &card in &round.known[player] {
-                if let Some(at) = hidden.iter().position(|&c| c == card) {
-                    hidden.remove(at);
-                }
-            }
-            fixed.push((round.known[player].clone(), hidden.len()));
-            pool.append(&mut hidden);
-        }
-        pool.shuffle(&mut ChaCha12Rng::seed_from_u64(seed));
-        round.deck = pool.split_off(pool.len() - deck_len);
-        for (hand, (mut known, hidden)) in round.hands.iter_mut().zip(fixed) {
-            known.extend(pool.drain(..hidden));
-            *hand = known;
-        }
-        if let Some(mut drawn) = hidden_draw {
-            drawn.card = *round.hands[game.current].last().unwrap();
-            round.drawn = Some(drawn);
-        }
-    }
 
     #[test]
     fn views_do_not_depend_on_hidden_cards() {
@@ -832,7 +833,7 @@ mod tests {
                             log.clone(),
                         )
                         .unwrap();
-                        scramble_hidden(&mut twin, viewer, log.len() as u64);
+                        twin.scramble_hidden(viewer, log.len() as u64);
                         assert_ne!(twin.snapshot(), game.snapshot());
                         assert_eq!(twin.view(viewer), game.view(viewer));
                         if let Some(player) = viewer

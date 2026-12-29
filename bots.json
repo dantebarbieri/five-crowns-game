@@ -1,0 +1,15 @@
+{
+  "game": "fivecrowns",
+  "bots": [
+    {"strategy": "Random", "version": "1", "name": "RandomBot", "description": "Draws from anywhere and discards anything. If a finished hand falls into its lap, it will notice and go out."},
+    {"strategy": "Dumper", "version": "1", "name": "DumperBot", "description": "Terrified of points. Whatever is not in a finished meld goes out of the door, most expensive first, unused jokers included."},
+    {"strategy": "Hoarder", "version": "1", "name": "HoarderBot", "description": "Believes wilds solve everything. Digs through the deck for them, grabs any it sees, and will hold one to the bitter end."},
+    {"strategy": "Booker", "version": "1", "name": "BookerBot", "description": "Sorts its hand by number and never by suit. Loves pairs, and only finds out it has a run when it lays its hand down."},
+    {"strategy": "Runner", "version": "1", "name": "RunnerBot", "description": "Sorts its hand by suit and chases long runs. Three of a kind looks to it like three unrelated cards."},
+    {"strategy": "Greedy", "version": "1", "name": "GreedyBot", "description": "Plays every turn as if it were the last. Always leaves itself the lowest score it can, and never thinks one card ahead."},
+    {"strategy": "Warden", "version": "1", "name": "WardenBot", "description": "Watches what everyone picks up and refuses to supply it. Remembers every card taken from a discard pile and never helps finish the set."},
+    {"strategy": "Sprinter", "version": "1", "name": "SprinterBot", "description": "Only wants to go out first. Counts loose cards, not points, so a hand full of kings one card from done looks perfect."},
+    {"strategy": "Purist", "version": "1", "name": "PuristBot", "description": "Has read the official rulebook and sees no reason to learn a second one. Surrounded by piles of free cards, it stares straight ahead and draws from the deck or the player before it, exactly as the publisher intended. Underneath the stubbornness is a full-strength Actuary."},
+    {"strategy": "Actuary", "version": "1", "name": "ActuaryBot", "description": "Counts every card it has seen and works out, for each choice, the average score it leads to. Patient, unsentimental and very hard to beat."}
+  ]
+}

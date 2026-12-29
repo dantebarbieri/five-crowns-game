@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
-import { BrowserRouter, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { BrowserRouter, Link, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AccountBar } from '@/components/online/account-bar';
 import { MatchBar } from '@/components/online/match';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -7,7 +7,7 @@ import { PwaUpdatePrompt } from '@/components/pwa-update-prompt';
 import { SiteFooter, SiteHeader } from '@/components/site-header';
 import { OnlineProvider, useAccount } from '@/lib/accounts';
 import { errorText, loadEngine } from '@/lib/engine';
-import { flush } from '@/lib/local-history';
+import { claim, flush } from '@/lib/local-history';
 import HomeRoute from '@/routes/home';
 import { GameRoute, PlayRoute } from '@/routes/play';
 
@@ -19,14 +19,55 @@ const RoomRoute = lazy(() => import('@/routes/room'));
 const OnlineReplayRoute = lazy(() => import('@/routes/online-replay'));
 const GalleryRoute = lazy(() => import('@/routes/gallery'));
 
-function Page() {
+const TITLES: Record<string, string> = {
+  play: 'New game',
+  rules: 'How to play',
+  simulator: 'Simulator',
+  replay: 'Replays',
+  online: 'Play online',
+  gallery: 'Card gallery',
+};
+
+/** Names the tab after the page, and starts each new page at its top for everyone. */
+function Navigation() {
   const { pathname } = useLocation();
+  const first = useRef(true);
   useEffect(() => {
+    const [section, item] = pathname.slice(1).split('/');
+    const name = section === 'rooms' ? `Table ${item}` : section === 'play' && item ? 'Game' : TITLES[section];
+    document.title = name ? `${name} · Five Crowns` : 'Five Crowns, unofficial fan version';
+    if (first.current) {
+      first.current = false;
+      return;
+    }
     // Newer browsers return a promise here, which React would take for a cleanup.
     void window.scrollTo(0, 0);
+    // Without this, a screen reader or keyboard stays on a link that is gone.
+    const main = document.querySelector('main');
+    if (!main) return;
+    main.tabIndex = -1;
+    main.style.outline = 'none';
+    main.focus({ preventScroll: true });
   }, [pathname]);
+  return null;
+}
+
+function Page() {
   return (
     <>
+      <a
+        href="#content"
+        className="sr-only z-50 rounded-md bg-card px-4 py-2 font-medium focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
+        onClick={(e) => {
+          e.preventDefault();
+          const main = document.querySelector('main');
+          if (!main) return;
+          main.tabIndex = -1;
+          main.focus();
+        }}
+      >
+        Skip to the content
+      </a>
       <SiteHeader />
       <AccountBar />
       <Suspense fallback={<p className="p-6">Loading…</p>}>
@@ -40,10 +81,12 @@ function Page() {
 /** Sends finished games to the account's history whenever that may work. */
 function HistorySender() {
   const { account, getToken } = useAccount();
-  const full = account?.kind === 'full';
+  const { id, kind } = account ?? {};
   useEffect(() => {
-    if (!full) return;
-    const send = () => void flush(getToken);
+    if (!id || !kind) return;
+    claim({ id, kind });
+    if (kind !== 'full') return;
+    const send = () => void flush(id, getToken);
     const seen = () => document.visibilityState === 'visible' && send();
     send();
     window.addEventListener('online', send);
@@ -52,7 +95,7 @@ function HistorySender() {
       window.removeEventListener('online', send);
       document.removeEventListener('visibilitychange', seen);
     };
-  }, [full, getToken]);
+  }, [id, kind, getToken]);
   return null;
 }
 
@@ -60,6 +103,12 @@ function NotFound() {
   return (
     <main className="mx-auto max-w-lg p-6">
       <h1 className="font-display text-3xl font-bold">There is no page here</h1>
+      <p className="mt-2">
+        The address may be mistyped.{' '}
+        <Link to="/" className="underline underline-offset-4">
+          Go to the start page
+        </Link>
+      </p>
     </main>
   );
 }
@@ -108,6 +157,7 @@ export function App() {
               }
             />
           </Routes>
+          <Navigation />
           <MatchBar />
           <HistorySender />
         </BrowserRouter>

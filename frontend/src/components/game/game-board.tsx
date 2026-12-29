@@ -19,7 +19,7 @@ export interface GameBoardProps {
   /** Instructions for a lesson, which ends with the round. */
   coach?: (view: GameView) => ReactNode;
   lessonEnd?: (view: GameView) => ReactNode;
-  roomy?: boolean;
+  fill?: boolean;
 }
 
 /** One game on one device: people, bots or both. */

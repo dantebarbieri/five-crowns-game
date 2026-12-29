@@ -238,7 +238,7 @@ export function PlayerPanel({
             pictureMs={pictureMs}
             maxCardWidth={maxCardWidth}
           />
-          <div className="flex items-center gap-1.5 sm:justify-center sm:gap-2">
+          <div className="flex flex-wrap items-center gap-1.5 sm:justify-center sm:gap-2">
             <Button
               size="lg"
               variant="secondary"

@@ -1,18 +1,23 @@
 import { expect, test } from '@playwright/test';
-import { BOTS, deal, hand, openSave, positionInRound, prepare, takeTurn, YOU } from './helpers';
+import { BOTS, deal, hand, openSave, positionInRound, prepare, takeTurn, tracker, YOU } from './helpers';
 
 test('a whole game against bots, then its replay', async ({ page }) => {
   test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await prepare(page, 'standard', [YOU, BOTS[0], BOTS[2]]);
   await deal(page);
+  const progress = tracker('against bots');
   const again = page.getByRole('button', { name: 'Play again' });
   const next = page.getByRole('button', { name: /^Deal round/ });
   const deck = page.getByRole('button', { name: /^Deck/ });
   for (let i = 0; i < 400 && !(await again.isVisible()); i += 1) {
     if (await next.isVisible()) await next.click();
-    else if (await deck.and(page.locator(':enabled')).count()) await takeTurn(page);
-    else await page.waitForTimeout(10);
+    else if (await deck.and(page.locator(':enabled')).count()) {
+      await takeTurn(page);
+      await progress.turn(page);
+    } else await page.waitForTimeout(10);
   }
+  progress.done();
   await expect(page.getByRole('heading', { name: /wins?$|share the win/ })).toBeVisible();
   await page.getByRole('button', { name: 'Watch the replay' }).click();
   await expect(page.getByRole('heading', { name: 'Replay' })).toBeVisible();
@@ -24,6 +29,27 @@ test('a whole game against bots, then its replay', async ({ page }) => {
   await page.getByRole('button', { name: 'Step forward' }).click();
   await page.getByRole('button', { name: 'End', exact: true }).click();
   await expect(page.getByRole('heading', { name: /wins?$|share the win/ })).toBeVisible();
+});
+
+test('a few turns with every animation on', async ({ page }) => {
+  await prepare(page, 'aunt_janet', [YOU, BOTS[0], BOTS[2]], { speed: 'normal' });
+  await openSave(page, positionInRound('aunt_janet', [YOU, BOTS[0], BOTS[2]], 9));
+  const problems: string[] = [];
+  page.on('pageerror', (e) => problems.push(e.message));
+  const deck = page.getByRole('button', { name: /^Deck/ }).and(page.locator(':enabled'));
+  for (let i = 0; i < 2; i += 1) {
+    await deck.click({ timeout: 20_000 });
+    await expect(hand(page)).toHaveCount(12);
+    await expect(hand(page).and(page.getByRole('button', { name: /just drawn$/ }))).toHaveCount(1);
+    const card = hand(page).first();
+    await card.click({ position: { x: 12, y: 30 } });
+    const discard = page.getByRole('button', { name: /^Discard the/ });
+    // A bot may have gone out, which makes this the last turn.
+    if (!(await discard.isVisible())) break;
+    await discard.click();
+    await expect(hand(page)).toHaveCount(11);
+  }
+  expect(problems).toEqual([]);
 });
 
 test('dragging rearranges the hand without selecting', async ({ page }) => {

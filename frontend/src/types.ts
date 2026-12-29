@@ -106,6 +106,8 @@ export interface StrategyInfo {
   discarding: string;
   strengths: string[];
   weaknesses: string[];
+  /** Under this rule set. Null for a bot that wins too rarely to rate. */
+  rating: number | null;
 }
 
 export interface RuleSet {

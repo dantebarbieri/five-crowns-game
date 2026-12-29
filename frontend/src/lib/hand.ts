@@ -246,7 +246,7 @@ export function layoutHand(hand: Hand, width: number, maxCardWidth = 96): HandLa
   const rowGap = labeled ? LABEL_HEIGHT : 6;
   let best: { rows: Row[]; step: number; cardWidth: number } | null = null;
   for (let n = 1; n <= 3; n += 1) {
-    const cardWidth = Math.min(maxCardWidth, n === 1 ? width / 4.2 : width / 5.2);
+    const cardWidth = Math.min(maxCardWidth, n === 1 ? width / Math.min(4.2, Math.max(count, 3) + 0.25) : width / 5.2);
     const rows = splitRows(hand, n);
     const step = Math.min(
       cardWidth + 6,

@@ -139,7 +139,15 @@ export function HandView({
   };
 
   return (
-    <div ref={ref} className="relative w-full" style={{ height: layout.height }} role="group" aria-label={label}>
+    <div
+      ref={ref}
+      className="relative w-full outline-none"
+      style={{ height: layout.height }}
+      role="group"
+      aria-label={label}
+      tabIndex={-1}
+      data-hand
+    >
       <p className="sr-only" aria-live="polite">
         {spoken}
       </p>
@@ -223,8 +231,8 @@ export function HandView({
                   aria-hidden
                   className={cn(
                     'font-display absolute left-px rounded-r bg-[#9fd8ff] px-1 text-xs leading-4 font-bold text-[#06263d]',
-                    // Below the WILD ribbon's letters rather than over them.
-                    isWild(card, wildRank) ? 'top-[86%]' : 'top-[49%]',
+                    // Below the WILD ribbon's letters, unless the next row covers that part.
+                    !isWild(card, wildRank) ? 'top-[49%]' : place.row < layout.rows - 1 ? 'top-[51%]' : 'top-[86%]',
                   )}
                 >
                   NEW

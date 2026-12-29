@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, Pause, Play, Plus, Square } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { Levels } from '@/components/levels';
 import { Button } from '@/components/ui/button';
 import { Choice, Input, NativeSelect } from '@/components/ui/field';
 import { randomSeed, ruleSet, ruleSets } from '@/lib/engine';
+import { compared, level, skill } from '@/lib/ratings';
 import { setReplay } from '@/lib/saves';
 import { cn } from '@/lib/utils';
 import { LISTED, Simulation, type Progress } from '@/lib/simulation';
@@ -96,6 +98,9 @@ function Comparison({ results }: { results: Results }) {
   );
 }
 
+const ratingOf = (run: SimulationConfig, seat: number) =>
+  ruleSet(run.rules).strategies.find((s) => s.name === run.strategies[seat])?.rating;
+
 function SeatTable({ run, summary }: { run: SimulationConfig; summary: SimulationSummary }) {
   return (
     <div className="overflow-x-auto rounded-xl border bg-card p-3 sm:p-4">
@@ -113,6 +118,9 @@ function SeatTable({ run, summary }: { run: SimulationConfig; summary: Simulatio
           <tr className="border-b text-right">
             <th scope="col" className="py-2 text-left font-medium">
               Bot
+            </th>
+            <th scope="col" className="px-2 font-medium">
+              Rating
             </th>
             <th scope="col" className="px-2 font-medium">
               Wins, %
@@ -137,6 +145,7 @@ function SeatTable({ run, summary }: { run: SimulationConfig; summary: Simulatio
               <th scope="row" className="py-2 text-left font-medium">
                 {i + 1}. {run.strategies[i]}
               </th>
+              <td className="px-2 text-muted-foreground">{ratingOf(run, i) ?? '—'}</td>
               <td className="px-2">{estimate(seat.win_rate, 1, 100)}</td>
               <td className="px-2">{estimate(seat.score, 1)}</td>
               <td className="px-2">
@@ -171,7 +180,7 @@ function GameList({ results, onWatch }: { results: Results; onWatch: (run: numbe
           onChange={(v) => setRun(Number(v))}
         />
       )}
-      <ul className="grid max-h-96 gap-1.5 overflow-y-auto rounded-xl border bg-card p-2 sm:grid-cols-2">
+      <ul className="grid grid-cols-1 max-h-96 gap-1.5 overflow-y-auto rounded-xl border bg-card p-2 sm:grid-cols-2">
         {results.rows[at].map((row) => (
           <li key={row.index}>
             <button
@@ -192,9 +201,9 @@ function GameList({ results, onWatch }: { results: Results; onWatch: (run: numbe
   );
 }
 
-function BotGuide({ bots, speeds }: { bots: StrategyInfo[]; speeds: SpeedRow[] }) {
+function BotGuide({ bots, rules, speeds }: { bots: StrategyInfo[]; rules: string[]; speeds: SpeedRow[] }) {
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {bots.map((bot) => {
         const speed = speeds.find((s) => s.bot === bot.name);
         return (
@@ -202,6 +211,7 @@ function BotGuide({ bots, speeds }: { bots: StrategyInfo[]; speeds: SpeedRow[] }
             <details className="group">
               <summary className="cursor-pointer p-4">
                 <span className="font-display text-xl font-bold">{bot.name}</span>
+                <span className="ml-2 text-sm font-medium">{skill(bot.name, rules)}</span>
                 <span className="mt-1 block text-sm">{bot.summary}</span>
                 {speed && (
                   <span className="mt-1 block text-sm text-muted-foreground tabular-nums">
@@ -212,6 +222,10 @@ function BotGuide({ bots, speeds }: { bots: StrategyInfo[]; speeds: SpeedRow[] }
               </summary>
               <dl className="space-y-2 border-t p-4 text-sm">
                 {[
+                  ...rules.flatMap((id) => {
+                    const info = ruleSet(id).strategies.find((s) => s.name === bot.name);
+                    return info ? [[`Strength, ${ruleSet(id).name}`, `${skill(bot.name, id)}. ${compared(info)}`]] : [];
+                  }),
                   ['Drawing', bot.drawing],
                   ['Discarding', bot.discarding],
                   ['Good at', bot.strengths.join(' ')],
@@ -325,7 +339,7 @@ export default function SimulatorRoute() {
         )}
         <fieldset disabled={busy}>
           <legend className="mb-1.5 text-sm font-medium">Bots</legend>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {lineup.map((bot, i) => (
               <div key={i} className="flex gap-1">
                 <NativeSelect
@@ -334,7 +348,9 @@ export default function SimulatorRoute() {
                   onChange={(e) => setBots(lineup.map((b, at) => (at === i ? e.target.value : b)))}
                 >
                   {roster.map((s) => (
-                    <option key={s.name}>{s.name}</option>
+                    <option key={s.name} value={s.name}>
+                      {s.name}, {level(s.name, chosen)}
+                    </option>
                   ))}
                 </NativeSelect>
                 {lineup.length > 2 && (
@@ -463,7 +479,8 @@ export default function SimulatorRoute() {
             {timing ? 'Measuring…' : 'Measure their speed here'}
           </Button>
         </div>
-        <BotGuide bots={ruleSet(chosen.at(-1)!).strategies} speeds={speeds} />
+        <Levels />
+        <BotGuide bots={ruleSet(chosen.at(-1)!).strategies} rules={chosen} speeds={speeds} />
       </section>
     </main>
   );

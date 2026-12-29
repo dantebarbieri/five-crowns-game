@@ -127,7 +127,7 @@ export default function OnlineRoute() {
           </Button>
         </div>
       )}
-      <div className="grid gap-8 lg:grid-cols-[3fr_2fr]">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-[3fr_2fr]">
         <div className="space-y-6">
           {!account && (
             <label className="block text-sm font-medium">

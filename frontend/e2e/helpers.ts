@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import type { Page } from '@playwright/test';
+import { test, type Page } from '@playwright/test';
 import { best_turn, initSync, LocalGame } from '../pkg/five_crowns_wasm.js';
 
 export interface TestSeat {
@@ -25,6 +25,33 @@ export async function deal(page: Page) {
 }
 
 export const hand = (page: Page) => page.getByRole('group', { name: 'Your hand' }).getByRole('button');
+
+/** Says how far a long game has come, so a slow run can be told from a stuck one. */
+export function tracker(label: string) {
+  const start = Date.now();
+  let round = 0;
+  let turns = 0;
+  let since = start;
+  const say = (text: string) =>
+    console.log(
+      `${new Date().toISOString()} [${test.info().project.name}] ${label}: ${text}, ${((Date.now() - start) / 1000).toFixed(1)} s`,
+    );
+  return {
+    /** Call after every turn taken by hand. */
+    async turn(page: Page) {
+      turns += 1;
+      const now = Number(
+        /Round (\d+)\//.exec((await page.getByText(/^Round \d+\//).textContent()) ?? '')?.[1] ?? round,
+      );
+      if (now === round) return;
+      if (round > 0) say(`round ${now}, ${turns} turns, ${Math.round((Date.now() - since) / turns)} ms a turn`);
+      round = now;
+      turns = 0;
+      since = Date.now();
+    },
+    done: () => say('finished'),
+  };
+}
 
 /** Take one full turn the way the hints suggest. */
 export async function takeTurn(page: Page) {

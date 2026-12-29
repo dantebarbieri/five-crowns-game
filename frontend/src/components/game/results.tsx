@@ -27,7 +27,7 @@ export function RoundResults({ view }: { view: GameView }) {
           ? 'Nobody went out within 100 laps, so everyone took a last turn.'
           : `${view.player_names[view.went_out]} went out. Cards left over count against you.`}
       </p>
-      <ul className="grid gap-2 lg:grid-cols-2">
+      <ul className="grid grid-cols-1 gap-2 lg:grid-cols-2">
         {order.map(({ result, player }) => (
           <li key={player} className="rounded-lg bg-black/15 p-2.5">
             <p className="mb-2 flex items-baseline justify-between gap-2">

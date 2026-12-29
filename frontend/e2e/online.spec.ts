@@ -1,9 +1,9 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { hand, takeTurn } from './helpers';
+import { hand, takeTurn, tracker } from './helpers';
 
 /** A person with their own browser. */
-async function person(browser: Browser, name: string) {
-  const context = await browser.newContext();
+async function person(browser: Browser, name: string, reducedMotion: 'reduce' | 'no-preference' = 'reduce') {
+  const context = await browser.newContext({ reducedMotion });
   await context.addInitScript((who) => {
     localStorage.setItem('five-crowns.name', who);
     if (!localStorage.getItem('five-crowns.settings')) {
@@ -50,6 +50,7 @@ for (const rules of ['Standard', "Aunt Janet's Rules"]) {
     await expect(hand(ben.page)).toHaveCount(3);
 
     const over = ann.page.getByRole('heading', { name: /wins?$|share the win/ });
+    const progress = tracker(`two people, ${rules}`);
     let dropped = false;
     for (let i = 0; i < 3000 && !(await over.isVisible()); i += 1) {
       let moved = false;
@@ -60,6 +61,7 @@ for (const rules of ['Standard', "Aunt Janet's Rules"]) {
           moved = true;
         } else if (await myTurn(page)) {
           await takeTurn(page);
+          await progress.turn(page);
           await expect.poll(() => myTurn(page), { intervals: [20] }).toBe(0);
           moved = true;
         }
@@ -80,6 +82,7 @@ for (const rules of ['Standard', "Aunt Janet's Rules"]) {
       }
       if (!moved) await ann.page.waitForTimeout(20);
     }
+    progress.done();
     expect(dropped).toBe(true);
     await expect(over).toBeVisible();
     await expect(ben.page.getByRole('heading', { name: /wins?$|share the win/ })).toBeVisible();
@@ -139,6 +142,59 @@ test('a table with bots, hints off, and someone watching', async ({ browser }) =
   await expect(hand(ann.page)).toHaveCount(4);
   await ann.context.close();
   await eve.context.close();
+});
+
+test('the table can be sent again while cards are moving', async ({ browser }) => {
+  const ann = await person(browser, 'Ann', 'no-preference');
+  const problems: string[] = [];
+  ann.page.on('pageerror', (e) => problems.push(e.message));
+  ann.page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
+  await ann.page.addInitScript(() => localStorage.setItem('five-crowns.settings', '{"speed":"slow"}'));
+  let drop = () => {};
+  let connections = 0;
+  await ann.page.routeWebSocket(/\/api\/rooms\//, (page) => {
+    const server = page.connectToServer();
+    connections += 1;
+    page.onMessage((m) => server.send(m));
+    // Everything arrives three times, the copies in the middle of the animation.
+    server.onMessage((m) => {
+      page.send(m);
+      for (const ms of [90, 260]) setTimeout(() => page.send(m), ms);
+    });
+    drop = () => void page.close({ code: 3000 }).then(() => server.close());
+  });
+  await openTable(ann.page, "Aunt Janet's Rules", 4);
+  await ann.page.getByRole('button', { name: 'Fill open seats with bots' }).click();
+  await start(ann.page);
+  await expect(hand(ann.page)).toHaveCount(3);
+  for (let i = 0; i < 6; i += 1) {
+    // Reconnecting at uneven moments catches cards at every stage of a move.
+    await ann.page.waitForTimeout(500 + i * 170);
+    if (await myTurn(ann.page)) await ann.page.getByRole('button', { name: /^Deck/ }).click();
+    await ann.page.waitForTimeout(60 + i * 60);
+    drop();
+    await expect.poll(() => connections).toBeGreaterThan(i + 1);
+  }
+  await expect(hand(ann.page).first()).toBeVisible();
+
+  // The same in the middle of dragging a card.
+  await ann.page.waitForTimeout(700);
+  const cards = await hand(ann.page).count();
+  const from = (await hand(ann.page).first().boundingBox())!;
+  const to = (await hand(ann.page).last().boundingBox())!;
+  await ann.page.mouse.move(from.x + 12, from.y + 25);
+  await ann.page.mouse.down();
+  await ann.page.mouse.move(from.x + 40, from.y + 20, { steps: 4 });
+  const seen = connections;
+  drop();
+  await expect.poll(() => connections).toBeGreaterThan(seen);
+  await ann.page.waitForTimeout(400);
+  await ann.page.mouse.move(to.x + to.width - 6, to.y + 25, { steps: 4 });
+  await ann.page.mouse.up();
+  await expect(hand(ann.page)).toHaveCount(cards);
+  await expect(ann.page.getByText(/^Round 1\//)).toBeVisible();
+  expect(problems).toEqual([]);
+  await ann.context.close();
 });
 
 test('the host can remove someone, who is told why', async ({ browser }) => {

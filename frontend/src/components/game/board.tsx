@@ -1,10 +1,11 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ListOrdered, ScrollText, Settings2 } from 'lucide-react';
 import { LaidMelds, TableView, WildBadge } from '@/components/cards/table-view';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { flyFrom } from '@/lib/motion';
 import { PICTURE_MS, TRAVEL_MS, type Settings } from '@/lib/settings';
+import { useTableSize } from '@/lib/table-size';
 import { describeEvent, isPlaying, roundEvents } from '@/lib/table';
 import { cn } from '@/lib/utils';
 import type { GameView, PlayerAction } from '@/types';
@@ -34,7 +35,8 @@ export interface BoardProps {
   /** Instructions for a lesson, which ends with the round. */
   coach?: (view: GameView) => ReactNode;
   lessonEnd?: (view: GameView) => ReactNode;
-  roomy?: boolean;
+  /** The board has the window to itself, so its cards grow to fill it. */
+  fill?: boolean;
   /** Deal the cards one by one when a round starts. */
   dealt?: boolean;
   /** Shown instead of a hand when nobody's may be seen. */
@@ -64,7 +66,7 @@ export function Board({
   seatNotes,
   coach,
   lessonEnd,
-  roomy,
+  fill = false,
   dealt,
   noHand,
   watching,
@@ -101,6 +103,14 @@ export function Board({
     discardFrom.current = null;
   }, [view]);
 
+  // A button that is gone after a move would send the keyboard back to the top of the page.
+  const wasInside = useRef(false);
+  useEffect(() => {
+    if (wasInside.current && document.activeElement === document.body) {
+      root.current?.querySelector<HTMLElement>('[data-hand]')?.focus({ preventScroll: true });
+    }
+  }, [view]);
+
   const act = (action: PlayerAction, key?: string) => {
     if (key) {
       const at = [...(root.current?.querySelectorAll('.hand-card') ?? [])];
@@ -125,10 +135,19 @@ export function Board({
   const events = roundEvents(view);
   const drawnFrom = view.drawn?.source;
   const crowded = view.laid.length > 2;
+  const [table, size] = useTableSize(view, fill);
 
   return (
-    <div ref={root} className="flex flex-1 flex-col gap-2 bg-felt p-2 sm:gap-4 sm:p-5">
-      <header className="flex items-center gap-1.5 text-felt-foreground">
+    <div
+      ref={root}
+      className="flex flex-1 flex-col gap-2 bg-felt p-2 sm:gap-4 sm:p-5"
+      onFocus={() => (wasInside.current = true)}
+      onBlur={(e) => {
+        // Nothing to go to means the focused control vanished, not that someone left.
+        if (e.relatedTarget) wasInside.current = root.current?.contains(e.relatedTarget) ?? false;
+      }}
+    >
+      <header className="flex flex-wrap items-center gap-1.5 text-felt-foreground">
         <p className="font-display text-base whitespace-nowrap">
           Round {view.round + 1}
           <span className="text-felt-muted">/{view.num_rounds}</span>
@@ -173,7 +192,10 @@ export function Board({
           )}
         </div>
       ) : (
-        <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-between gap-2 sm:justify-center sm:gap-3">
+        <div
+          ref={table}
+          className="mx-auto flex w-full max-w-[90rem] flex-1 flex-col justify-between gap-2 sm:justify-center sm:gap-3"
+        >
           <TableView
             view={view}
             onDraw={
@@ -183,9 +205,8 @@ export function Board({
                 : undefined
             }
             pictureMs={pictureMs}
-            roomy={roomy}
+            size={size}
             notes={seatNotes}
-            compact={crowded}
           />
           {view.laid.length > 0 && (
             <>
@@ -200,6 +221,7 @@ export function Board({
                     name={view.player_names[laid.player]}
                     wildRank={view.wild_rank}
                     compact={crowded}
+                    width={size.meld}
                   />
                 ))}
               </div>
@@ -219,7 +241,7 @@ export function Board({
               drawnKey={drawnKey}
               watching={watching}
               coach={coach?.(view)}
-              maxCardWidth={crowded ? 84 : undefined}
+              maxCardWidth={size.hand}
             />
           ) : (
             noHand

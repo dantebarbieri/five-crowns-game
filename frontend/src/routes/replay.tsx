@@ -220,9 +220,9 @@ export function ReplayViewer({ text }: { text: string }) {
         </div>
         {isPlaying(view) ? (
           <>
-            <TableView view={view} pictureMs={speed === 'fast' ? 300 : 760} roomy />
+            <TableView view={view} pictureMs={speed === 'fast' ? 300 : 760} />
             {viewer === null ? (
-              <div className="grid gap-2 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
                 {analysis.map((item) => (
                   <OpenHand key={item.player} view={view} item={item} />
                 ))}

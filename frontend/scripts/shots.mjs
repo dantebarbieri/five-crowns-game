@@ -206,7 +206,23 @@ const SCENES = {
     await page.getByLabel('See the game as').selectOption('1');
   },
   gallery: async (page) => page.goto('/gallery'),
+  levels: async (page) => {
+    await page.goto('/play');
+    await page.getByText('What the levels mean').click();
+  },
+  replays: async (page) => page.goto('/replay'),
+  'no-page': async (page) => page.goto('/nowhere'),
+  'no-game': async (page) => page.goto('/play/nothing-here'),
+  'large-text-game': async (page) => {
+    await openSave(page, janetFour);
+    await enlarge(page);
+  },
+  'large-text-setup': async (page) => {
+    await page.goto('/play');
+    await enlarge(page);
+  },
 };
+const enlarge = (page) => page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
 const SCREENS = [
   { name: 'safari', engine: webkit, width: 390, height: 660, scale: 2, touch: true, themes: ['light', 'dark'] },
   { name: 'phone', engine: webkit, width: 390, height: 844, scale: 2, touch: true, themes: ['light'] },
@@ -224,6 +240,9 @@ const FULL_PAGE = [
   'replay',
   'replay-one',
   'gallery',
+  'levels',
+  'large-text-game',
+  'large-text-setup',
 ];
 
 let failed = false;

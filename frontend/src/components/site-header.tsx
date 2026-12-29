@@ -35,12 +35,12 @@ export function SiteHeader() {
   const online = pathname === '/online' || pathname.startsWith('/rooms/');
   return (
     <header className="border-b bg-card">
-      <div className="mx-auto flex h-13 max-w-6xl items-center gap-1 px-3 sm:px-6">
+      <div className="mx-auto flex min-h-13 max-w-6xl flex-wrap items-center gap-1 px-3 sm:px-6">
         <Link to="/" className="mr-auto flex items-center gap-2 rounded-md" aria-label="Five Crowns, home">
           <img src="/favicon.svg" alt="" className="size-8" />
           <span className="font-display text-xl font-bold max-sm:hidden">Five Crowns</span>
         </Link>
-        <nav aria-label="Main" className="flex">
+        <nav aria-label="Main" className="flex flex-wrap">
           {LINKS.map(({ to, label }) => (
             <NavLink
               key={to}

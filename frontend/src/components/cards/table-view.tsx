@@ -13,7 +13,7 @@ import {
   seatOrder,
   type TableEvent,
 } from '@/lib/table';
-import { useWidth } from '@/lib/use-width';
+import { useTableSize, type TableSize } from '@/lib/table-size';
 import { cn } from '@/lib/utils';
 import { PlayingCard } from './playing-card';
 import { PALETTES, SuitIcon } from './suits';
@@ -168,11 +168,13 @@ export function LaidMelds({
   name,
   wildRank,
   compact,
+  width = compact ? 32 : 46,
 }: {
   laid: LaidHand;
   name: string;
   wildRank: number;
   compact?: boolean;
+  width?: number;
 }) {
   return (
     <section aria-label={`${possessive(name)} melds`} className="rounded-lg bg-black/15 p-2 text-felt-foreground">
@@ -185,7 +187,7 @@ export function LaidMelds({
       <div className={cn('flex flex-wrap gap-y-3', compact ? 'gap-x-2' : 'gap-x-4')}>
         {laid.melds.map((meld, m) => (
           <figure key={m}>
-            <MeldCards cards={meld.cards} wildRank={wildRank} width={compact ? 32 : undefined} />
+            <MeldCards cards={meld.cards} wildRank={wildRank} width={width} />
             <figcaption className={cn('font-display mt-1 text-sm text-felt-muted', compact && 'sr-only')}>
               {meldName(meld)}
             </figcaption>
@@ -204,13 +206,30 @@ function seatTag(view: GameView, position: number, count: number): string | null
   return null;
 }
 
+/** A hand as everyone else sees it: how many cards, and nothing more. */
+function Backs({ count, width }: { count: number; width: number }) {
+  return (
+    <div aria-hidden className="my-1.5 flex w-full justify-center" style={{ height: width * 1.4 }}>
+      {Array.from({ length: count }, (_, i) => (
+        <div
+          key={i}
+          className={i === count - 1 ? 'shrink-0' : 'max-w-[34%] min-w-0 shrink'}
+          style={{ width: i === count - 1 ? width : width * 0.34 }}
+        >
+          <PlayingCard card={null} width={width} decorative />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function SeatBox({
   view,
   player,
   first,
   tag,
   note,
-  cardWidth,
+  size,
   onDraw,
   pictureMs,
 }: {
@@ -219,16 +238,18 @@ function SeatBox({
   first: boolean;
   tag: string | null;
   note?: string | null;
-  cardWidth: number;
+  size: TableSize;
   onDraw?: (source: 'deck' | number) => void;
   pictureMs?: number;
 }) {
   const shared = isShared(view);
+  const cardWidth = size.seat;
+  const small = !size.wide && cardWidth < 52;
   const active = isPlaying(view) && view.current_player === player;
   const laid = view.laid.find((l) => l.player === player);
   const last = view.turns.at(-1);
   return (
-    <li className="flex min-w-0 flex-1" aria-current={active || undefined}>
+    <li className={cn('flex min-w-0 flex-1', size.wide && 'max-w-72')} aria-current={active || undefined}>
       {!first && <ChevronRight aria-hidden className="size-3.5 shrink-0 self-center text-felt-muted" strokeWidth={3} />}
       <div
         data-spot={`seat-${player}`}
@@ -240,7 +261,7 @@ function SeatBox({
         <p
           className={cn(
             'font-display h-4 leading-4 whitespace-nowrap',
-            cardWidth < 52 ? 'text-xs' : 'text-sm',
+            small ? 'text-xs' : 'text-sm',
             active ? 'font-bold text-[#f7d98b]' : 'text-felt-muted',
           )}
         >
@@ -263,10 +284,11 @@ function SeatBox({
             />
           </div>
         )}
+        {size.backs > 0 && <Backs count={laid ? 0 : view.hand_sizes[player]} width={size.backs} />}
         <p className="font-display text-sm leading-4 whitespace-nowrap text-felt-muted">
           {laid ? (
             <span className="font-bold text-[#f7d98b]">
-              {view.went_out === player ? 'Went out' : cardWidth < 52 ? 'Down' : 'Laid down'}
+              {view.went_out === player ? 'Went out' : small ? 'Down' : 'Laid down'}
             </span>
           ) : (
             <>
@@ -294,7 +316,7 @@ function PickupLine({ view, event }: { view: GameView; event: TableEvent }) {
 }
 
 /** Who took what since the viewer last played. */
-function News({ view, height }: { view: GameView; height: number }) {
+function News({ view, height, large }: { view: GameView; height: number; large: boolean }) {
   const events = eventsSinceMyTurn(view);
   const latest = events[0];
   return (
@@ -304,7 +326,7 @@ function News({ view, height }: { view: GameView; height: number }) {
       </p>
       <ol
         style={{ maxHeight: height }}
-        className="space-y-0.5 overflow-y-auto text-[13px] leading-5"
+        className={cn('space-y-0.5 overflow-y-auto', large ? 'text-base leading-6' : 'text-[13px] leading-5')}
         tabIndex={events.length > 3 ? 0 : undefined}
         aria-label="Recent draws, newest first"
       >
@@ -327,8 +349,7 @@ export function TableView({
   view,
   onDraw,
   pictureMs,
-  roomy,
-  compact,
+  size: given,
   aside,
   notes,
 }: {
@@ -336,30 +357,25 @@ export function TableView({
   /** Given only when the viewer may draw. */
   onDraw?: (source: 'deck' | number) => void;
   pictureMs?: number;
-  /** There is height to spare for larger cards. */
-  roomy?: boolean;
-  /** Other things need the height on a large screen. */
-  compact?: boolean;
+  /** Measured by the table itself when it is not part of a board. */
+  size?: TableSize;
   aside?: ReactNode;
   /** A word about a player in place of their position. */
   notes?: (string | null)[];
 }) {
-  const [ref, measured] = useWidth();
-  const width = measured || 366;
+  const [ref, own] = useTableSize(view, false);
+  const size = given ?? own;
+  const { wide, pile: pileCard } = size;
   const me = view.viewer;
   const order = seatOrder(view);
   const shared = isShared(view);
-  const wide = width >= 640;
-  const room = (width - (order.length - 1) * 14) / order.length - 8;
-  const seatCard = Math.max(34, Math.min(wide ? (compact ? 56 : 84) : roomy ? 64 : 50, room));
-  const pileCard = wide ? (compact ? 76 : 96) : roomy ? 70 : 56;
   const pile = shared ? 0 : me;
   const myTurn = me !== null && isPlaying(view) && view.current_player === me;
   const last = view.turns.at(-1);
   return (
     <div ref={ref} className="space-y-2">
       <ol
-        className="flex items-stretch"
+        className="flex items-stretch justify-center"
         aria-label={me === null ? 'Players in turn order' : 'Other players, in turn order after you'}
       >
         {order.map((player, i) => (
@@ -370,13 +386,16 @@ export function TableView({
             first={i === 0}
             tag={seatTag(view, i, order.length)}
             note={notes?.[player]}
-            cardWidth={seatCard}
+            size={size}
             onDraw={onDraw}
             pictureMs={pictureMs}
           />
         ))}
       </ol>
-      <div className={cn('flex items-center gap-3 text-felt-foreground', wide && 'mx-auto max-w-2xl gap-6')}>
+      <div
+        className={cn('flex items-center gap-3 text-felt-foreground', wide && 'mx-auto gap-6 pt-1.5')}
+        style={wide ? { maxWidth: pileCard * 2 + 480 } : undefined}
+      >
         <figure className="flex shrink-0 flex-col items-center gap-1.5">
           <div data-spot="deck">
             <Deck
@@ -414,7 +433,7 @@ export function TableView({
             </figcaption>
           </figure>
         )}
-        {aside ?? <News view={view} height={pileCard * 1.4 - 8} />}
+        {aside ?? <News view={view} height={pileCard * 1.4 - 8} large={pileCard > 110} />}
       </div>
     </div>
   );

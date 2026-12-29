@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Armchair, Bot, Check, Crown, Share2, User, UserX } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { Levels } from '@/components/levels';
 import { Button } from '@/components/ui/button';
 import { Choice, NativeSelect } from '@/components/ui/field';
 import { ruleSet, ruleSets } from '@/lib/engine';
+import { level, skill } from '@/lib/ratings';
 import { RULES_TEXT } from '@/lib/rules-text';
 import type { ClientMessage, RoomState } from '@/lib/server';
 
@@ -50,7 +52,7 @@ function Seats({ room, you, host, send }: LobbyProps & { host: boolean }) {
         const human = type.kind === 'Human';
         const label = type.kind === 'Empty' ? 'Open seat' : name;
         return (
-          <li key={slot} className="flex min-h-15 items-center gap-2 rounded-lg border bg-card p-2.5">
+          <li key={slot} className="flex min-h-15 items-center max-sm:flex-wrap gap-2 rounded-lg border bg-card p-2.5">
             {human ? (
               <User aria-hidden className="size-5 shrink-0 text-primary" />
             ) : type.kind === 'Bot' ? (
@@ -63,7 +65,11 @@ function Seats({ room, you, host, send }: LobbyProps & { host: boolean }) {
                 {label}
                 {slot === you && <span className="font-normal text-muted-foreground"> (you)</span>}
               </p>
-              {type.kind === 'Bot' && <p className="text-sm text-muted-foreground">{type.strategy} bot</p>}
+              {type.kind === 'Bot' && (
+                <p className="text-sm text-muted-foreground">
+                  {type.strategy} bot. {skill(type.strategy, room.rules)}
+                </p>
+              )}
               {human && (slot === room.creator || !player.connected) && (
                 <p className="flex items-center gap-1 text-sm text-muted-foreground">
                   {slot === room.creator && (
@@ -77,7 +83,7 @@ function Seats({ room, you, host, send }: LobbyProps & { host: boolean }) {
             </div>
             {!human && host && !fixed && (
               <NativeSelect
-                className="w-32 shrink-0"
+                className="max-sm:order-last max-sm:basis-full sm:w-44 sm:shrink-0"
                 aria-label={`Who plays seat ${slot + 1}`}
                 value={type.kind === 'Bot' ? type.strategy : ''}
                 onChange={(e) =>
@@ -92,7 +98,7 @@ function Seats({ room, you, host, send }: LobbyProps & { host: boolean }) {
                 <optgroup label="Bots">
                   {bots.map((s) => (
                     <option key={s.name} value={s.name}>
-                      {s.name}
+                      {s.name}, {level(s.name, room.rules)}
                     </option>
                   ))}
                 </optgroup>
@@ -168,7 +174,7 @@ export function Lobby(props: LobbyProps) {
     <div className="space-y-6">
       <h1 className="sr-only">Table {room.room_code}</h1>
       <ShareLink code={room.room_code} />
-      <div className="grid gap-8 md:grid-cols-[3fr_2fr]">
+      <div className="grid grid-cols-1 gap-8 md:grid-cols-[3fr_2fr]">
         <section aria-labelledby="seats" className="space-y-3">
           <h2 id="seats" className="font-display text-2xl font-bold">
             Players, in turn order
@@ -190,6 +196,7 @@ export function Lobby(props: LobbyProps) {
               <Bot aria-hidden /> Fill open seats with bots
             </Button>
           )}
+          {bots > 0 && <Levels />}
           {room.spectators.length > 0 && (
             <p className="text-sm text-muted-foreground">Watching: {room.spectators.map((s) => s.name).join(', ')}</p>
           )}

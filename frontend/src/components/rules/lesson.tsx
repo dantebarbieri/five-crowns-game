@@ -32,7 +32,6 @@ export function Lesson({
         game={game}
         settings={SETTINGS}
         coach={coach}
-        roomy
         lessonEnd={(view) => (
           <div className="space-y-3 text-felt-foreground">
             <p>{ending(view)}</p>

@@ -331,7 +331,7 @@ function Seated({ code, session, onLost }: { code: string; session: string; onLo
         settings={{ ...settings, hints: settings.hints && room.hints }}
         act={act}
         problem={problem}
-        roomy={window.innerHeight >= 760}
+        fill
         dealt
         keep={keep}
         watching={seat?.forfeited}

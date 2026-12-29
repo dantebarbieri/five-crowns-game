@@ -4,14 +4,16 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { GameBoard } from '@/components/game/game-board';
 import { GameOptions } from '@/components/game/game-options';
 import { PlayTabs } from '@/components/online/play-tabs';
+import { Levels } from '@/components/levels';
 import { ImportSave } from '@/components/import-save';
 import { Button } from '@/components/ui/button';
 import { Choice, Input, NativeSelect } from '@/components/ui/field';
 import { errorText, LocalGame, ruleSet, ruleSets } from '@/lib/engine';
 import { deleteGame, exportGame, getGame, listGames, newGameId, setReplay, storeGame } from '@/lib/saves';
 import { useSettings } from '@/lib/settings';
-import { useAccount } from '@/lib/accounts';
+import { useAccount, useOnline } from '@/lib/accounts';
 import { enqueue, flush, submissionFor } from '@/lib/local-history';
+import { level, skill } from '@/lib/ratings';
 import { RULES_TEXT } from '@/lib/rules-text';
 import type { Seat } from '@/types';
 
@@ -167,7 +169,7 @@ export function PlayRoute() {
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
       <PlayTabs />
-      <div className="grid gap-10 lg:grid-cols-[3fr_2fr]">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-[3fr_2fr]">
         <section aria-labelledby="new-game" className="space-y-6">
           <h1 id="new-game" className="font-display text-4xl font-bold">
             New game
@@ -195,12 +197,14 @@ export function PlayRoute() {
                         <User aria-hidden className="size-5 shrink-0 text-primary" />
                       )}
                       <Input
+                        className="grow basis-20"
                         aria-label={`Name of player ${i + 1}`}
                         value={seat.name}
                         maxLength={16}
                         onChange={(e) => setSeat(i, { name: e.target.value })}
                       />
                       <NativeSelect
+                        className="grow basis-44"
                         aria-label={`Who plays seat ${i + 1}`}
                         value={seat.strategy ?? ''}
                         onChange={(e) => setSeat(i, { strategy: e.target.value || null })}
@@ -209,7 +213,7 @@ export function PlayRoute() {
                         <optgroup label="Bots">
                           {rules.strategies.map((s) => (
                             <option key={s.name} value={s.name}>
-                              {s.name}
+                              {s.name}, {level(s.name, rules.id)}
                             </option>
                           ))}
                         </optgroup>
@@ -224,7 +228,12 @@ export function PlayRoute() {
                         <Minus />
                       </Button>
                     </div>
-                    {info && <p className="mt-1.5 pl-7 text-sm text-muted-foreground">{info.summary}</p>}
+                    {info && (
+                      <p className="mt-1.5 pl-7 text-sm text-muted-foreground">
+                        <span className="font-medium text-foreground">{skill(info.name, rules.id)}.</span>{' '}
+                        {info.summary}
+                      </p>
+                    )}
                   </li>
                 );
               })}
@@ -232,6 +241,7 @@ export function PlayRoute() {
             <Button variant="outline" disabled={seats.length >= rules.max_players} onClick={addSeat}>
               <Plus aria-hidden /> Add a player
             </Button>
+            {people < seats.length && <Levels />}
             {people > 1 && (
               <p className="text-sm text-muted-foreground">
                 Hands are hidden between turns, and the game asks you to pass the device.
@@ -278,18 +288,19 @@ export function GameRoute() {
     }
   }, [id]);
   const { game } = loaded;
+  const { meta } = useOnline();
   const { account, getToken } = useAccount();
-  const full = account?.kind === 'full';
+  const accountsOff = meta !== null && !meta.accounts;
   const save = useCallback(() => {
     if (!game) return;
     const text = game.save();
     setUnsaved(!storeGame(id, text));
-    if (!full || game.view(null).phase !== 'game_over') return;
+    if (accountsOff || game.view(null).phase !== 'game_over') return;
     const submission = submissionFor(id, text, getGame(id)?.started ?? Date.now(), Date.now());
     if (!submission) return;
-    enqueue(submission);
-    void flush(getToken);
-  }, [game, id, full, getToken]);
+    enqueue(submission, account);
+    if (account) void flush(account.id, getToken);
+  }, [game, id, accountsOff, account, getToken]);
 
   if (!game) {
     return (
@@ -319,7 +330,7 @@ export function GameRoute() {
         key={id}
         game={game}
         settings={settings}
-        roomy={window.innerHeight >= 760}
+        fill
         onChange={save}
         options={
           <div className="space-y-5">

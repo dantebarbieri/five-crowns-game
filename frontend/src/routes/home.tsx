@@ -12,7 +12,7 @@ export default function HomeRoute() {
   const latest = listGames().find((g) => !g.info.finished);
   return (
     <main className="mx-auto max-w-6xl space-y-10 px-4 py-6 sm:px-6 sm:py-10">
-      <section className="grid items-center gap-8 rounded-2xl bg-felt p-5 text-felt-foreground sm:p-10 lg:grid-cols-2">
+      <section className="grid grid-cols-1 items-center gap-8 rounded-2xl bg-felt p-5 text-felt-foreground sm:p-10 lg:grid-cols-2">
         <div className="space-y-4">
           <h1 className="font-display text-4xl font-bold text-balance sm:text-6xl">
             Five suits, and the wild card keeps changing
@@ -63,7 +63,7 @@ export default function HomeRoute() {
           ))}
         </div>
       </section>
-      <section className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+      <section className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {[
           {
             to: '/play',

@@ -198,7 +198,7 @@ export function PlayRoute() {
                       )}
                       <div className="flex min-w-0 flex-1 flex-wrap gap-2">
                         <Input
-                          className="grow basis-20"
+                          className="grow basis-40"
                           aria-label={`Name of player ${i + 1}`}
                           value={seat.name}
                           maxLength={16}

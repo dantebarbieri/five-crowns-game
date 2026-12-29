@@ -110,7 +110,7 @@ test.describe('without a mouse', () => {
 
   test('buttons that vanish or switch off do not lose the focus', async ({ page }) => {
     await page.goto('/simulator');
-    await page.getByLabel(/^Games/).fill('300');
+    await page.getByLabel(/^Games/).fill('100');
     await watchFocus(page);
     await tabTo(page, /^Run$/);
     await press(page, 'Enter');

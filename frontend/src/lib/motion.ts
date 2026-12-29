@@ -14,7 +14,8 @@ export function flyFrom(el: HTMLElement, from: DOMRect, { delay = 0, duration = 
   if (to.width === 0) return;
   const dx = from.left + from.width / 2 - (to.left + to.width / 2);
   const dy = from.top + from.height / 2 - (to.top + to.height / 2);
-  const scale = from.width / to.width;
+  // A seat is much wider than the card that leaves it.
+  const scale = Math.min(from.width / to.width, 1.2);
   el.animate(
     [
       { transform: `translate(${dx}px, ${dy}px) scale(${scale}) rotate(${turn}deg)`, zIndex: 40 },

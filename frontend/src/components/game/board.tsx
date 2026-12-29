@@ -128,18 +128,47 @@ export function Board({
   const drawnFrom = view.drawn?.source;
   const crowded = view.laid.length > 2;
   const [table, size] = useTableSize(view, fill);
+  const meldsButton = view.laid.length > 0 && !over && (
+    <Button variant="secondary" size="sm" onClick={() => setSheet('melds')}>
+      <span>
+        Melds<span className={size.side ? 'sr-only' : 'max-[374px]:sr-only'}> on the table</span> ({view.laid.length})
+      </span>
+    </Button>
+  );
 
   return (
-    <div ref={root} className="flex flex-1 flex-col gap-2 bg-felt p-2 sm:gap-4 sm:p-5">
-      <header className="flex flex-wrap items-center gap-1.5 text-felt-foreground">
+    <div
+      ref={root}
+      className={cn(
+        'flex min-w-0 flex-1 flex-col gap-2 bg-felt p-2 pb-1 roomy:gap-4 roomy:p-5',
+        size.side && !over && 'gap-1 pt-0',
+        fill && 'pr-[max(0.5rem,var(--inset-right))] pl-[max(0.5rem,var(--inset-left))]',
+      )}
+    >
+      <header className="flex flex-wrap items-center gap-x-1.5 text-felt-foreground">
         <p className="font-display text-base whitespace-nowrap">
-          Round {view.round + 1}
+          <span className={cn(status && 'max-[374px]:sr-only')}>Round </span>
+          {view.round + 1}
           <span className="text-felt-muted">/{view.num_rounds}</span>
         </p>
         <WildBadge wildRank={view.wild_rank} />
-        <div className="min-w-0 flex-1">{status}</div>
+        <div
+          className={cn(
+            'flex flex-1 items-center gap-2',
+            // The last turn goes when there is no space for it. The log has it too.
+            size.side && 'max-h-11 flex-wrap content-start overflow-hidden',
+          )}
+        >
+          {status}
+          {size.side && meldsButton}
+          {size.side && over === false && events.length > 0 && (
+            <p className="my-auto line-clamp-2 min-w-0 flex-1 basis-32 text-xs leading-4 text-felt-muted">
+              {describeEvent(view, events.at(-1)!)}.
+            </p>
+          )}
+        </div>
         {!coach && (
-          <>
+          <div className="flex">
             <Button variant="ghost" size="icon" aria-label="Turns this round" onClick={() => setSheet('log')}>
               <ScrollText />
             </Button>
@@ -149,7 +178,7 @@ export function Board({
             <Button variant="ghost" size="icon" aria-label="Options" onClick={() => setSheet('options')}>
               <Settings2 />
             </Button>
-          </>
+          </div>
         )}
       </header>
 
@@ -178,7 +207,13 @@ export function Board({
       ) : (
         <div
           ref={table}
-          className="mx-auto flex w-full max-w-[90rem] flex-1 flex-col justify-between gap-2 sm:justify-center sm:gap-3"
+          className={cn(
+            'mx-auto w-full max-w-[90rem] min-w-0 flex-1 gap-2',
+            size.side
+              ? 'grid grid-cols-[11rem_minmax(0,1fr)] grid-rows-[auto_auto_1fr] items-start gap-1'
+              : 'flex flex-col justify-between',
+            size.wide && 'justify-center gap-3',
+          )}
         >
           <TableView
             view={view}
@@ -191,24 +226,24 @@ export function Board({
             pictureMs={pictureMs}
             size={size}
             notes={seatNotes}
+            melds={!size.wide && !size.side && meldsButton}
           />
           {view.laid.length > 0 && (
             <>
-              <Button variant="secondary" size="sm" className="self-center sm:hidden" onClick={() => setSheet('melds')}>
-                Melds on the table ({view.laid.length})
-              </Button>
-              <div className={cn('grid gap-2 max-sm:hidden sm:grid-cols-2', crowded && 'lg:grid-cols-3')}>
-                {view.laid.map((laid) => (
-                  <LaidMelds
-                    key={laid.player}
-                    laid={laid}
-                    name={view.player_names[laid.player]}
-                    wildRank={view.wild_rank}
-                    compact={crowded}
-                    width={size.meld}
-                  />
-                ))}
-              </div>
+              {size.wide && (
+                <div data-part="melds" className={cn('grid grid-cols-2 gap-2', crowded && 'lg:grid-cols-3')}>
+                  {view.laid.map((laid) => (
+                    <LaidMelds
+                      key={laid.player}
+                      laid={laid}
+                      name={view.player_names[laid.player]}
+                      wildRank={view.wild_rank}
+                      compact={crowded}
+                      width={size.meld}
+                    />
+                  ))}
+                </div>
+              )}
             </>
           )}
           {viewer !== null ? (
@@ -225,17 +260,19 @@ export function Board({
               drawnKey={drawnKey}
               watching={watching}
               coach={coach?.(view)}
-              maxCardWidth={size.hand}
+              size={size}
             />
           ) : (
-            noHand
+            <div data-part="status" className={cn(size.side && 'col-start-2 row-start-2')}>
+              {noHand}
+            </div>
           )}
         </div>
       )}
       {layer}
 
       <Dialog open={sheet !== null} onOpenChange={(open) => !open && setSheet(null)}>
-        <DialogContent className={cn('max-h-[85dvh] overflow-y-auto', sheet === 'scores' && 'sm:max-w-2xl')}>
+        <DialogContent className={cn(sheet === 'scores' && 'sm:max-w-2xl')}>
           <DialogHeader>
             <DialogTitle>
               {

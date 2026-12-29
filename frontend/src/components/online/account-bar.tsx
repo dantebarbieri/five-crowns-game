@@ -2,6 +2,10 @@ import { useEffect, useRef } from 'react';
 import type { AccountHeaderElement } from '@danteb/accounts-client/header';
 import { useOnline } from '@/lib/accounts';
 
+const TOUCH = `@media (pointer: coarse) {
+  a, button { display: inline-flex; align-items: center; min-height: 44px; }
+}`;
+
 /** The account widget shared by every game on this site. Nothing without accounts. */
 export function AccountBar() {
   const { client } = useOnline();
@@ -15,6 +19,10 @@ export function AccountBar() {
       registerAccountHeader();
       el = document.createElement('accounts-header') as AccountHeaderElement;
       el.client = client;
+      // The widget is made for a mouse, and its styles are its own.
+      const fingers = document.createElement('style');
+      fingers.textContent = TOUCH;
+      el.shadowRoot?.append(fingers);
       host.current?.append(el);
     });
     return () => {
@@ -24,5 +32,5 @@ export function AccountBar() {
     };
   }, [client]);
   if (!client) return null;
-  return <div ref={host} className="mx-auto min-h-14 max-w-6xl px-3 pt-2 sm:px-6" />;
+  return <div ref={host} className="gutter mx-auto min-h-14 max-w-6xl pt-2" />;
 }

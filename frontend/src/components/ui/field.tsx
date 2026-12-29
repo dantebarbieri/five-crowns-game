@@ -2,7 +2,8 @@ import { useId, type ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
 const field =
-  'block h-10 w-full min-w-0 rounded-md border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 sm:text-sm';
+  // iOS zooms in on a field with text under 16px and does not zoom back.
+  'block h-10 touch:h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 sm:text-sm touch:text-base';
 
 export function Input({ className, ...props }: ComponentProps<'input'>) {
   return <input className={cn(field, className)} {...props} />;
@@ -36,7 +37,7 @@ export function Choice<T extends string>({
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex-1 cursor-pointer rounded-md px-3 py-1.5 text-center text-sm font-medium whitespace-nowrap has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
+            className="flex max-w-full grow cursor-pointer items-center justify-center rounded-md px-3 py-1.5 text-center touch:min-h-11 text-sm font-medium has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"
           >
             <input
               type="radio"

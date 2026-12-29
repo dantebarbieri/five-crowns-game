@@ -77,9 +77,9 @@ export function MatchBar() {
   return (
     <div
       role="status"
-      className="fixed inset-x-3 bottom-3 z-40 flex flex-wrap items-center gap-2 rounded-lg border bg-card px-4 py-3 shadow-lg sm:left-auto sm:w-96"
+      className="flex w-full flex-wrap items-center gap-2 rounded-lg border bg-card px-3 py-2 shadow-lg sm:w-96"
     >
-      <p className="flex-1 text-sm">
+      <p className="min-w-24 flex-1 text-sm">
         {problem ??
           (state.state === 'queued'
             ? 'Looking for players…'

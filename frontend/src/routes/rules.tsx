@@ -157,7 +157,7 @@ const FINE_PRINT: [string, string][] = [
 
 export default function RulesRoute() {
   return (
-    <main className="mx-auto max-w-4xl space-y-14 px-4 py-6 sm:px-6">
+    <main className="mx-auto max-w-4xl space-y-14 gutter py-6">
       <header className="max-w-prose space-y-3">
         <h1 className="font-display text-5xl font-bold">How to play</h1>
         <p>
@@ -283,9 +283,9 @@ export default function RulesRoute() {
         </h2>
         <div className="divide-y rounded-xl border bg-card">
           {FINE_PRINT.map(([question, answer]) => (
-            <details key={question} className="p-4">
-              <summary className="cursor-pointer font-medium">{question}</summary>
-              <p className="mt-2 max-w-prose text-muted-foreground">{answer}</p>
+            <details key={question} className="px-4 py-1">
+              <summary className="cursor-pointer py-3 font-medium">{question}</summary>
+              <p className="max-w-prose pb-3 text-muted-foreground">{answer}</p>
             </details>
           ))}
         </div>

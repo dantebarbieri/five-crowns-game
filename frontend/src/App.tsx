@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Link, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { Bars } from '@/components/bars';
 import { AccountBar } from '@/components/online/account-bar';
 import { MatchBar } from '@/components/online/match';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -58,7 +59,7 @@ function Page() {
     <>
       <a
         href="#content"
-        className="sr-only z-50 rounded-md bg-card px-4 py-2 font-medium focus:not-sr-only focus:absolute focus:top-2 focus:left-2"
+        className="sr-only z-50 rounded-md bg-card px-4 py-2 font-medium focus:not-sr-only focus:absolute focus:top-[max(0.5rem,var(--inset-top))] focus:left-[max(0.5rem,var(--inset-left))]"
         onClick={(e) => {
           e.preventDefault();
           const main = document.querySelector('main');
@@ -102,7 +103,7 @@ function HistorySender() {
 
 function NotFound() {
   return (
-    <main className="mx-auto max-w-lg p-6">
+    <main className="gutter mx-auto max-w-lg py-6">
       <h1 className="font-display text-3xl font-bold">There is no page here</h1>
       <p className="mt-2">
         The address may be mistyped.{' '}
@@ -126,7 +127,7 @@ export function App() {
   }, []);
   if (problem) {
     return (
-      <main className="mx-auto max-w-lg p-6" role="alert">
+      <main className="gutter mx-auto max-w-lg py-6" role="alert">
         <h1 className="font-display text-3xl font-bold">The game engine did not load</h1>
         <p className="mt-2">Reload the page to try again. {problem}</p>
       </main>
@@ -160,11 +161,13 @@ export function App() {
             />
           </Routes>
           <Navigation />
-          <MatchBar />
           <HistorySender />
+          <Bars>
+            <MatchBar />
+            <PwaUpdatePrompt />
+          </Bars>
         </BrowserRouter>
       </OnlineProvider>
-      <PwaUpdatePrompt />
     </ErrorBoundary>
   );
 }

@@ -14,3 +14,21 @@ export function useWidth() {
   }, []);
   return [ref, width] as const;
 }
+
+/** Whether there is more page than window. */
+export function usePageScrolls() {
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const root = document.documentElement;
+    const check = () => setScrolls(root.scrollHeight > window.innerHeight + 1);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(document.body);
+    window.addEventListener('resize', check);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', check);
+    };
+  }, []);
+  return scrolls;
+}

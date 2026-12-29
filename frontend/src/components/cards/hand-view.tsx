@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Po
 import { cardName, isWild } from '@/lib/cards';
 import { allCards, dropTarget, layoutHand, LOOSE, moveCard, nudgeCard, type Hand } from '@/lib/hand';
 import { flyFrom } from '@/lib/motion';
-import { useWidth } from '@/lib/use-width';
+import { usePageScrolls, useWidth } from '@/lib/use-width';
 import { cn } from '@/lib/utils';
 import { PlayingCard } from './playing-card';
 
@@ -28,6 +28,7 @@ export interface HandViewProps {
   disabled?: boolean;
   label?: string;
   maxCardWidth?: number;
+  maxHeight?: number;
   /** Where new cards come from, for the travel animation. */
   origin?: () => DOMRect | null;
   /** Cards can be focused but not selected or moved. */
@@ -52,6 +53,7 @@ export function HandView({
   disabled,
   label = 'Your hand',
   maxCardWidth,
+  maxHeight,
   origin,
   readOnly,
   dealt,
@@ -63,7 +65,11 @@ export function HandView({
   const [focusKey, setFocusKey] = useState<string | null>(null);
   const [spoken, setSpoken] = useState('');
   const buttons = useRef(new Map<string, HTMLButtonElement>());
-  const layout = useMemo(() => layoutHand(hand, width || 360, maxCardWidth), [hand, width, maxCardWidth]);
+  const layout = useMemo(
+    () => layoutHand(hand, width || 360, maxCardWidth, maxHeight),
+    [hand, width, maxCardWidth, maxHeight],
+  );
+  const pans = usePageScrolls();
   const cards = allCards(hand);
   const tabStop = cards.some((c) => c.key === focusKey) ? focusKey : cards[0]?.key;
 
@@ -202,7 +208,9 @@ export function HandView({
               onClick={() => onClick(place.key)}
               className={cn(
                 'hand-card absolute top-0 left-0 rounded-md outline-none',
-                readOnly ? 'cursor-default' : 'cursor-pointer touch-none',
+                // Where the page scrolls, a finger moving up or down scrolls it, and one moving
+                // sideways picks the card up.
+                readOnly ? 'cursor-default' : cn('cursor-pointer', pans ? 'touch-pan-y' : 'touch-none'),
                 'focus-visible:z-20 focus-visible:ring-4 focus-visible:ring-[#9fd8ff]',
                 dragging && 'cursor-grabbing',
               )}
@@ -226,14 +234,14 @@ export function HandView({
                 playMs={pictureMs}
                 decorative
               />
-              {place.key === drawnKey && (
+              {place.key === drawnKey && !isSelected && (
+                <span aria-hidden className="absolute inset-0 rounded-md ring-2 ring-[#4aa8df]" />
+              )}
+              {place.key === drawnKey && place.row === layout.rows - 1 && (
                 <span
                   aria-hidden
-                  className={cn(
-                    'font-display absolute left-px rounded-r bg-[#9fd8ff] px-1 text-xs leading-4 font-bold text-[#06263d]',
-                    // Below the WILD ribbon's letters, unless the next row covers that part.
-                    !isWild(card, wildRank) ? 'top-[49%]' : place.row < layout.rows - 1 ? 'top-[51%]' : 'top-[86%]',
-                  )}
+                  // At the foot, clear of the picture. In a covered row the blue edge has to do.
+                  className="font-display absolute bottom-px left-px rounded-r bg-[#9fd8ff] px-1 text-xs leading-4 font-bold text-[#06263d]"
                 >
                   NEW
                 </span>

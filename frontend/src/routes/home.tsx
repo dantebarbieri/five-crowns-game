@@ -11,7 +11,7 @@ export default function HomeRoute() {
   const [plays, setPlays] = useState<number[]>(FAN.map(() => 0));
   const latest = listGames().find((g) => !g.info.finished);
   return (
-    <main className="mx-auto max-w-6xl space-y-10 px-4 py-6 sm:px-6 sm:py-10">
+    <main className="mx-auto max-w-6xl space-y-10 gutter py-6 sm:py-10">
       <section className="grid grid-cols-1 items-center gap-8 rounded-2xl bg-felt p-5 text-felt-foreground sm:p-10 lg:grid-cols-2">
         <div className="space-y-4">
           <h1 className="font-display text-4xl font-bold text-balance sm:text-6xl">
@@ -38,15 +38,16 @@ export default function HomeRoute() {
             </Button>
           </div>
         </div>
-        <div className="flex justify-center pt-2 pb-6">
+        {/* Shares of the width, so the fan fits any screen. */}
+        <div className="mx-auto flex w-full max-w-[30rem] justify-center pt-2 pb-6">
           {FAN.map((card, i) => (
             <button
               key={card}
               type="button"
               aria-label={`Wake up the ${card === 'Joker' ? 'joker' : 'card'}`}
-              className="origin-bottom rounded-md outline-none first:ml-0 hover:z-10 focus-visible:z-10 focus-visible:ring-4 focus-visible:ring-[#9fd8ff]"
+              className="w-[23%] shrink-0 origin-bottom rounded-md outline-none first:ml-0 hover:z-10 focus-visible:z-10 focus-visible:ring-4 focus-visible:ring-[#9fd8ff]"
               style={{
-                marginLeft: i ? 'clamp(-52px, -8vw, -26px)' : 0,
+                marginLeft: i ? '-9.5%' : 0,
                 transform: `translateY(${(i - 2.5) ** 2 * 4}px) rotate(${(i - 2.5) * 7}deg)`,
               }}
               onClick={() => setPlays(plays.map((n, at) => (at === i ? n + 1 : n)))}
@@ -55,7 +56,7 @@ export default function HomeRoute() {
                 key={plays[i]}
                 card={card}
                 width={120}
-                className="!w-[clamp(78px,20vw,116px)]"
+                className="!w-full"
                 play={plays[i] ? 'drawn' : undefined}
                 decorative
               />

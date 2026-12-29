@@ -185,11 +185,11 @@ function GameList({ results, onWatch }: { results: Results; onWatch: (run: numbe
           <li key={row.index}>
             <button
               type="button"
-              className="flex w-full cursor-pointer items-baseline gap-2 rounded-md px-2 py-1.5 text-left text-sm tabular-nums hover:bg-accent focus-visible:bg-accent"
+              className="flex w-full cursor-pointer items-baseline gap-2 rounded-md px-2 py-1.5 text-left touch:py-3 text-sm tabular-nums hover:bg-accent focus-visible:bg-accent"
               onClick={() => onWatch(at, row.index)}
             >
               <span className="w-10 shrink-0 text-muted-foreground">{row.index + 1}</span>
-              <span className="min-w-0 flex-1 truncate">
+              <span className="min-w-0 flex-1">
                 {row.winners.map((w) => results.runs[at].strategies[w]).join(', ')} won
               </span>
               <span className="shrink-0 text-muted-foreground">{row.scores.join(' ')}</span>
@@ -320,7 +320,7 @@ export default function SimulatorRoute() {
     results.summaries.every((s) => s.num_games > 0);
 
   return (
-    <main className="mx-auto max-w-6xl space-y-10 px-4 py-6 sm:px-6">
+    <main className="mx-auto max-w-6xl space-y-10 gutter py-6">
       <section className="space-y-5" aria-labelledby="simulator">
         <div>
           <h1 id="simulator" className="font-display text-4xl font-bold">
@@ -370,7 +370,7 @@ export default function SimulatorRoute() {
               </div>
             ))}
             {lineup.length < 7 && (
-              <Button variant="outline" className="h-10" onClick={() => setBots([...lineup, 'Greedy'])}>
+              <Button variant="outline" className="h-10 touch:h-11" onClick={() => setBots([...lineup, 'Greedy'])}>
                 <Plus aria-hidden /> Add a bot
               </Button>
             )}

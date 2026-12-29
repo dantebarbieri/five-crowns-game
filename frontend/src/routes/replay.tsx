@@ -169,7 +169,7 @@ export function ReplayViewer({ text }: { text: string }) {
         <p className="text-sm text-muted-foreground">{ruleSet(rules).name}</p>
       </div>
 
-      <div className="sticky top-0 z-30 flex items-center gap-1 rounded-lg border bg-card p-1.5 shadow-sm">
+      <div className="sticky top-(--inset-top) z-30 flex flex-wrap items-center gap-1 rounded-lg border bg-card p-1.5 shadow-sm [&_button]:touch:size-[44px]">
         <Button variant="ghost" size="icon" aria-label="Start" onClick={() => go(0)}>
           <ChevronFirst />
         </Button>
@@ -203,10 +203,10 @@ export function ReplayViewer({ text }: { text: string }) {
           value={index}
           aria-label="Position in the game"
           aria-valuetext={`Move ${index} of ${actions}`}
-          className="mx-1 min-w-0 flex-1 accent-primary"
+          className="mx-1 min-w-0 flex-1 accent-primary touch:h-11 max-sm:order-last max-sm:basis-[calc(100%-0.5rem)]"
           onChange={(e) => go(Number(e.target.value))}
         />
-        <span className="font-display w-16 text-right text-base tabular-nums">
+        <span className="font-display min-w-16 text-right max-sm:ml-auto max-sm:pr-1 text-base tabular-nums">
           {index}/{actions}
         </span>
       </div>
@@ -235,8 +235,8 @@ export function ReplayViewer({ text }: { text: string }) {
           <RoundResults view={view} />
         )}
       </div>
-      <details className="rounded-lg border bg-card p-3">
-        <summary className="cursor-pointer font-medium">Scores so far</summary>
+      <details className="rounded-lg border bg-card p-3 touch:py-0">
+        <summary className="cursor-pointer font-medium touch:py-3">Scores so far</summary>
         <ScoreSheet view={view} />
       </details>
     </div>
@@ -262,7 +262,7 @@ export default function ReplayRoute() {
   }, [text]);
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-4 py-6 sm:px-6">
+    <main className="mx-auto max-w-5xl space-y-6 gutter py-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-4xl font-bold">{text ? 'Replay' : 'Replays'}</h1>
         {text && (

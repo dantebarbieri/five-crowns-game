@@ -375,7 +375,7 @@ const STATES = [
 
 export default function GalleryRoute() {
   return (
-    <main className="mx-auto max-w-6xl space-y-12 px-4 py-6 sm:px-6">
+    <main className="mx-auto max-w-6xl space-y-12 gutter py-6">
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-display text-4xl font-bold">Card gallery</h1>

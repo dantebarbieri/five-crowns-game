@@ -40,8 +40,8 @@ use five_crowns_core::rules::{RULES_IDS, rules_by_id};
 use limits::Limiter;
 use lobby::{Lobby, NO_ROOM};
 use messages::{
-    AccountsMeta, CreateRoomRequest, JoinRoomRequest, MetaResponse, MyRoom, PlayerSlotType,
-    PoolMeta, RoomInfoResponse, RulesMeta, SeatResponse,
+    AccountsMeta, CreateRoomRequest, JoinRoomRequest, MetaResponse, MyRoom, PartyRequest,
+    PartyResponse, PlayerSlotType, PoolMeta, RoomInfoResponse, RulesMeta, SeatResponse,
 };
 
 pub struct AppStateInner {
@@ -82,6 +82,7 @@ pub fn build_app(state: AppState, cors_origin: Option<HeaderValue>) -> Router {
         .route("/rooms/{code}/join", post(join_room))
         .route("/rooms/{code}/spectate", post(spectate_room))
         .route("/rooms/{code}/ws", get(ws_upgrade))
+        .route("/party/{party_id}", get(party_info).post(join_party))
         .route("/replays/{local_ref}", get(replay_bundle))
         .route(
             "/history/local",
@@ -184,13 +185,16 @@ async fn room_info(
         .lobby
         .get_room(&room_code(code))
         .ok_or_else(|| refusal(NO_ROOM.to_string()))?;
-    let room = room.lock().await;
+    Ok(Json(describe(&*room.lock().await)))
+}
+
+fn describe(room: &room::Room) -> RoomInfoResponse {
     let players_joined = room
         .players
         .iter()
         .filter(|p| p.slot_type != PlayerSlotType::Empty)
         .count();
-    Ok(Json(RoomInfoResponse {
+    RoomInfoResponse {
         room_code: room.code.clone(),
         num_players: room.num_players(),
         rules: room.rules.clone(),
@@ -199,7 +203,7 @@ async fn room_info(
             && room.queue.is_none()
             && room.free_slot().is_some(),
         phase: room.phase_label().to_string(),
-    }))
+    }
 }
 
 async fn join_room(
@@ -223,6 +227,60 @@ async fn join_room(
         room_code,
         session_token: token.as_str().to_string(),
         player_index: Some(seat),
+    }))
+}
+
+fn party_id(id: &str) -> Result<uuid::Uuid, Refusal> {
+    id.parse()
+        .map_err(|_| refusal("This party link is not complete".to_string()))
+}
+
+/// The party's table, so that someone who cannot get a seat can watch.
+async fn party_info(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<RoomInfoResponse>, Refusal> {
+    let room = state
+        .lobby
+        .party_room(party_id(&id)?)
+        .and_then(|code| state.lobby.get_room(&code))
+        .ok_or_else(|| refusal(NO_ROOM.to_string()))?;
+    Ok(Json(describe(&*room.lock().await)))
+}
+
+async fn join_party(
+    State(state): State<AppState>,
+    ConnectInfo(peer): ConnectInfo<SocketAddr>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+    Json(req): Json<PartyRequest>,
+) -> Result<Json<PartyResponse>, Refusal> {
+    let party = party_id(&id)?;
+    let limit = match state.lobby.party_room(party) {
+        Some(_) => &state.join_limit,
+        None => &state.create_limit,
+    };
+    if !limit.allow(limits::client_ip(&headers, peer)) {
+        return Err(too_many());
+    }
+    let player = request_player(&state, &headers)?;
+    let (room_code, token, player_index, created) = state
+        .lobby
+        .join_party(
+            party,
+            &req.player_name,
+            req.session_token.as_deref(),
+            player.as_ref(),
+        )
+        .await
+        .map_err(refusal)?;
+    Ok(Json(PartyResponse {
+        seat: SeatResponse {
+            room_code,
+            session_token: token.as_str().to_string(),
+            player_index,
+        },
+        created,
     }))
 }
 

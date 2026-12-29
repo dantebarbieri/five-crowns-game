@@ -66,7 +66,7 @@ for (const [rules, deck] of [['standard', 'trades'], ...DECKS.map((deck) => ['au
   });
 }
 
-for (const path of ['/', '/play', '/online', '/rules', '/simulator', '/gallery']) {
+for (const path of ['/', '/play', '/online', '/rules', '/simulator', '/gallery', '/party/broken']) {
   test(`${path} fits every phone`, async ({ page }) => {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

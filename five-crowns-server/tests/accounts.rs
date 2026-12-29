@@ -546,6 +546,32 @@ async fn hello_binds_seat_and_revocation_closes_with_4401() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_party_link_knows_an_account_but_not_a_borrowed_seat() {
+    let env = Env::new().await;
+    let lobby = env.lobby();
+    let party = Uuid::new_v4();
+    let (alice, _) = env.player("Alice");
+    let (bob, _) = env.player("Bob");
+    let (_, token, seat, _) = lobby
+        .join_party(party, "", None, Some(&alice))
+        .await
+        .unwrap();
+    assert_eq!(seat, Some(0));
+    // Alice again, from another device.
+    let (_, again, seat, created) = lobby
+        .join_party(party, "", None, Some(&alice))
+        .await
+        .unwrap();
+    assert!(again == token && seat == Some(0) && !created);
+    // Bob, in the browser Alice used.
+    let (_, other, seat, _) = lobby
+        .join_party(party, "", Some(token.as_str()), Some(&bob))
+        .await
+        .unwrap();
+    assert!(other != token && seat == Some(1));
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn without_accounts_nothing_changes() {
     let addr = serve(new_state(Lobby::new(10))).await;
     let http = reqwest::Client::new();

@@ -253,6 +253,27 @@ undone. `tests/one_worker.rs` checks all this with a single worker thread.
   client to receive exactly the same bytes. It was checked against three leaks put in on
   purpose, and caught each.
 
+### Party links
+
+`/party/<id>` takes a group to one table. The ID is a random UUID made elsewhere, and
+whoever knows it may join, as with a table code. The first person to open the link gets a
+new casual table with the standard rules and all seven seats, so nobody is turned away. The
+host removes the open seats before dealing. Everyone after that joins the same table, and
+can watch once it is full or has started.
+
+The link belongs to its table: it is saved with a running game, and once the table closes
+the same link opens a new one. The page sends along the session it holds for that table,
+so a refresh returns to the same seat. It waits at most two seconds for the account.
+
+Someone who comes back to the lobby after their seat was freed goes through the link again
+by themselves, once, under the same name. Someone the host removed while they were there
+does not.
+
+Copies of the site from before party links have a service worker that answers every address
+outside `/api/`, so they would say there is no page at the link. `party-takeover.js`
+replaces such a worker at once and loads the link again. It does this one time only; later
+updates ask first. It can go once nobody has a copy that old.
+
 ### Moves
 
 Each action carries the `seq` of the state it answers. Any other `seq` is refused, so a
@@ -269,7 +290,7 @@ was paused for a deploy, or if the connection dropped before an answer came.
 | Rated player away | 120 seconds on their own turn, then Greedy has the seat for good. Paused while accounts is down |
 | Between rounds | 60 seconds, or until every connected person is ready |
 | Host away | Another connected person becomes host after 10 seconds |
-| Away in the lobby | The seat is freed after 60 seconds |
+| Away in the lobby | The seat is freed after 60 seconds, or 10 minutes at a party's table. The host can remove it sooner |
 
 ### Hints
 

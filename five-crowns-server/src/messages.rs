@@ -160,6 +160,9 @@ pub struct RoomLobbyState {
     /// Matchmaking room: "waiting", "starting" or "playing".
     #[serde(skip_serializing_if = "Option::is_none")]
     pub queue: Option<String>,
+    /// The party link that opened the room, for getting back into it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub party: Option<uuid::Uuid>,
 }
 
 #[derive(Deserialize)]
@@ -175,6 +178,24 @@ pub struct CreateRoomRequest {
 pub struct JoinRoomRequest {
     #[serde(default)]
     pub player_name: String,
+}
+
+/// Opening a party link.
+#[derive(Deserialize)]
+pub struct PartyRequest {
+    #[serde(default)]
+    pub player_name: String,
+    /// The place this browser already holds at the party's table, if any.
+    #[serde(default)]
+    pub session_token: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct PartyResponse {
+    #[serde(flatten)]
+    pub seat: SeatResponse,
+    /// The caller opened the table and hosts it.
+    pub created: bool,
 }
 
 #[derive(Serialize)]

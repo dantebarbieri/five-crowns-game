@@ -43,6 +43,8 @@ pub const PAUSED: &str = "paused";
 pub const STALE: &str = "stale";
 
 const LOBBY_KICK: Duration = Duration::from_secs(60);
+/// People waiting for a party go back to their messages, or lock their phone.
+const PARTY_LOBBY_KICK: Duration = Duration::from_secs(600);
 const HOST_PROMOTE: Duration = Duration::from_secs(10);
 const SPECTATOR_KICK: Duration = Duration::from_secs(300);
 /// How often to look again while something other than the clock may change.
@@ -184,6 +186,8 @@ pub struct Room {
     pub accounts: Option<Arc<Accounts>>,
     /// Set for rooms created by accounts matchmaking.
     pub queue: Option<crate::queue::QueueInfo>,
+    /// Set for rooms opened by a party link.
+    pub party: Option<Uuid>,
 
     pub game: Option<Game>,
     /// Secret until the game is over.
@@ -273,6 +277,7 @@ impl Room {
             store,
             accounts,
             queue: None,
+            party: None,
             game: None,
             seed: GameSeed::Number(0),
             action_log: Vec::new(),
@@ -406,6 +411,7 @@ impl Room {
             last_replay_ref: self.last_replay_ref.clone(),
             ledger: self.ledger,
             queue: self.queue.as_ref().map(|q| q.status.label().to_string()),
+            party: self.party,
         }
     }
 
@@ -500,9 +506,10 @@ impl Room {
         }
         // Matchmaking seats stay reserved until the join deadline.
         if self.phase == RoomPhase::Lobby && self.queue.is_none() {
+            let limit = self.party.map_or(LOBBY_KICK, |_| PARTY_LOBBY_KICK);
             for i in 0..self.players.len() {
                 let p = &self.players[i];
-                if i != self.creator && p.is_human() && gone_for(p.disconnected_at, LOBBY_KICK) {
+                if i != self.creator && p.is_human() && gone_for(p.disconnected_at, limit) {
                     dropped.extend(self.players[i].session_token.take());
                     self.players[i] = PlayerSlot::empty();
                     self.room_changed();
@@ -749,6 +756,7 @@ impl Room {
             started_at: Some(game_accounts::client::unix_now()),
             forfeits: Vec::new(),
             human_actions: 0,
+            party: self.party,
         };
         let rec = GameRoomRecord {
             local_ref: local_ref.to_string(),
@@ -848,6 +856,7 @@ impl Room {
             started_at: self.started_at,
             forfeits: self.forfeits.clone(),
             human_actions: self.human_actions,
+            party: self.party,
         }
     }
 

@@ -1,6 +1,6 @@
 import { NextBand } from '@/components/bars';
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Board } from '@/components/game/board';
 import { GameOptions } from '@/components/game/game-options';
 import { Clock } from '@/components/online/clock';
@@ -16,6 +16,7 @@ import {
   api,
   forgetRoom,
   holdRoom,
+  partyLinkFor,
   savedName,
   saveName,
   sessionFor,
@@ -232,6 +233,9 @@ function Notices({ notes }: { notes: (string | false | null)[] }) {
   );
 }
 
+/** Set while someone is on their way back through a party link, until a table lets them in. */
+let returning = false;
+
 function Seated({ code, session, onLost }: { code: string; session: string; onLost: () => void }) {
   const { meta, unreachable, retry } = useOnline();
   const { status, getToken } = useAccount();
@@ -249,9 +253,36 @@ function Seated({ code, session, onLost }: { code: string; session: string; onLo
     const timer = setTimeout(retry, 5000);
     return () => clearTimeout(timer);
   }, [unreachable, retry]);
+  const navigate = useNavigate();
+  const [partyLink, setPartyLink] = useState(() => partyLinkFor(code));
+  const [returned, setReturned] = useState(returning);
+  const party = room?.party;
+  const myName = you === null ? undefined : room?.players[you]?.name;
+  useEffect(() => {
+    if (!party) return;
+    const path = `/party/${party}${myName ? `#name=${encodeURIComponent(myName)}` : ''}`;
+    setPartyLink(path);
+    holdRoom(code, session, path);
+  }, [party, myName, code, session]);
   useEffect(() => {
     if (link.state === 'gone') forgetRoom(code);
+    if (link.state !== 'open') return;
+    returning = false;
+    setReturned(false);
   }, [link.state, code]);
+  // Their seat was freed while they were away. Once only, or two broken answers would go around forever.
+  const goBack = link.state === 'gone' && !link.told && !returned ? partyLink : undefined;
+  useEffect(() => {
+    if (!goBack) return;
+    const go = () => {
+      if (document.visibilityState !== 'visible') return;
+      returning = true;
+      navigate(goBack, { replace: true });
+    };
+    go();
+    document.addEventListener('visibilitychange', go);
+    return () => document.removeEventListener('visibilitychange', go);
+  }, [goBack, navigate]);
 
   const round = game?.view.round ?? 0;
   const saved = game?.arrangement;
@@ -260,7 +291,7 @@ function Seated({ code, session, onLost }: { code: string; session: string; onLo
     [you, saved, round, arrange],
   );
 
-  if (link.state === 'gone') {
+  if (link.state === 'gone' && !goBack) {
     return (
       <Message title="You are not at this table">
         <p role="alert">{link.reason}</p>
@@ -268,7 +299,7 @@ function Seated({ code, session, onLost }: { code: string; session: string; onLo
           <Button asChild>
             <Link to="/online">Other tables</Link>
           </Button>
-          <Button variant="outline" onClick={onLost}>
+          <Button variant="outline" onClick={() => (partyLink ? navigate(partyLink, { replace: true }) : onLost())}>
             Try to join again
           </Button>
         </div>

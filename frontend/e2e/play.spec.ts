@@ -222,3 +222,20 @@ test('a round with a full hand left over fits the screen', async ({ page }) => {
   const spare = await page.evaluate(() => document.documentElement.clientWidth - document.documentElement.scrollWidth);
   expect(spare).toBe(0);
 });
+
+for (const rules of ['standard', 'aunt_janet']) {
+  test(`after drawing a discard last, the deck card can be seen, ${rules}`, async ({ page }) => {
+    await openSave(page, positionInRound(rules, [YOU, BOTS[0]], 9, 0, 0));
+    await expect(openDeck(page)).toBeVisible();
+    const ask = page.getByRole('button', { name: /^What if/ });
+    await expect(ask).toHaveCount(0);
+    await takeTurn(page, /pile: /);
+    await ask.click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('status')).toHaveText(/was on the deck\. .*\d+ points?/);
+    await expect(dialog.getByText(/^Your best hand with it/)).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await page.getByRole('button', { name: /^Deal round 10/ }).click();
+    await expect(ask).toHaveCount(0);
+  });
+}

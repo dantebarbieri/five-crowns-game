@@ -1,6 +1,7 @@
 // Every state worth looking at, shared by shots.mjs and sweep.mjs.
 import { readFileSync } from 'node:fs';
 import { signIn } from '../e2e/accounts-stub.ts';
+import { best_turn, LocalGame } from '../pkg/five_crowns_wasm.js';
 import { BOTS, hand, openDeck, openSave, positionInRound, takeTurn, YOU } from '../e2e/helpers.ts';
 
 export const WEB = `http://localhost:${process.env.WEB_PORT ?? 5183}`;
@@ -42,7 +43,8 @@ const dealt = async (page) => {
   await page.getByRole('button', { name: 'Deal the first round' }).click();
   await hand(page).first().waitFor();
 };
-const playUntil = async (pages, goal) => {
+/** With `from`, the first person draws there and not from the deck. */
+const playUntil = async (pages, goal, from) => {
   while (!(await goal.isVisible())) {
     for (const p of pages) {
       const ready = p.getByRole('button', { name: /^Ready for round/ });
@@ -51,7 +53,7 @@ const playUntil = async (pages, goal) => {
         await ready.click();
         await ready.waitFor({ state: 'hidden' });
       } else if (await openDeck(p).count()) {
-        await takeTurn(p);
+        await takeTurn(p, p === pages[0] ? from : undefined);
         await p.waitForTimeout(60);
       }
     }
@@ -76,6 +78,18 @@ const sheet = (scene, name) => async (page) => {
   await SCENES[scene](page);
   await page.getByRole('button', { name, exact: true }).click();
   await page.getByRole('dialog').waitFor();
+};
+/** Ann and Ben, one hand each to lay down, who will both have taken a discard last. */
+const bothTook = () => {
+  for (let round = 11; ; round -= 1) {
+    const save = JSON.parse(positionInRound('standard', [people[0], { ...people[1], strategy: 'Actuary' }], round, 0, 0));
+    save.seats = [LONG[1], LONG[5]].map((name) => ({ name, strategy: null }));
+    const game = LocalGame.load(JSON.stringify(save));
+    game.act('{"type":"draw_from_pile","pile":0}');
+    const { discard, layout } = JSON.parse(best_turn(JSON.stringify(JSON.parse(game.view(0)).hand), round + 2));
+    game.act(JSON.stringify({ type: 'lay_down', discard, melds: layout.melds.map((m) => m.cards) }));
+    if (JSON.parse(game.view(0)).what_ifs?.length === 2) return game.save();
+  }
 };
 const suggest = (page) => page.getByRole('button', { name: 'Suggest melds' }).click();
 /** Connections pass through here, so a scene can cut them. */
@@ -254,6 +268,11 @@ export const SCENES = {
     await page.getByRole('button', { name: 'Deal the first round' }).click();
     await playUntil([page, other], page.getByRole('button', { name: /^Ready for round 2/ }));
   },
+  'online-what-if': async (page) => {
+    const other = await guest(page, await table(page, { seats: 2 }));
+    await page.getByRole('button', { name: 'Deal the first round' }).click();
+    await playUntil([page, other], page.getByRole('button', { name: /^What if/ }), /pile: /);
+  },
   'online-over': async (page) => {
     const other = await guest(page, await table(page, { seats: 2 }));
     await page.getByRole('button', { name: 'Deal the first round' }).click();
@@ -306,6 +325,22 @@ export const SCENES = {
     await SCENES['last-turn-warning'](page);
     await page.getByRole('button', { name: 'Use these melds' }).click();
     await page.getByRole('button', { name: /^Deal round/ }).waitFor({ timeout: 20_000 });
+  },
+  'what-if-ask': async (page) => {
+    await openSave(page, position('wi', 'standard', crowd(2), 10, 0, 0));
+    await takeTurn(page, /pile: /);
+    await page.getByRole('button', { name: /^What if/ }).waitFor({ timeout: 20_000 });
+  },
+  'what-if': async (page) => {
+    await SCENES['what-if-ask'](page);
+    await page.getByRole('button', { name: /^What if/ }).click();
+    await page.waitForTimeout(2000);
+  },
+  'what-if-two': async (page) => {
+    await openSave(page, bothTook());
+    await page.getByRole('button', { name: /^What if/ }).click();
+    for (let i = 0; i < 2; i += 1) await page.getByRole('button', { name: 'Turn over the card' }).first().click();
+    await page.waitForTimeout(2000);
   },
   'go-out': async (page) => {
     await openSave(page, JSON.stringify(lessons.go_out));

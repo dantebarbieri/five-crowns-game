@@ -7,6 +7,7 @@ import { BOT_DELAY, type Settings } from '@/lib/settings';
 import { isPlaying } from '@/lib/table';
 import type { GameView } from '@/types';
 import { Board } from './board';
+import { WhatIfButton } from './what-if';
 
 export interface GameBoardProps {
   game: LocalGame;
@@ -24,7 +25,7 @@ export interface GameBoardProps {
 }
 
 /** One game on one device: people, bots or both. */
-export function GameBoard({ game, settings, onChange, ...rest }: GameBoardProps) {
+export function GameBoard({ game, settings, onChange, ending, ...rest }: GameBoardProps) {
   const people = useMemo(() => game.seats.flatMap((s, i) => (s.strategy === null ? [i] : [])), [game]);
   const [version, bump] = useReducer((n: number) => n + 1, 0);
   /** Whose hand may be on screen. With several people, nobody's until they say so. */
@@ -75,11 +76,17 @@ export function GameBoard({ game, settings, onChange, ...rest }: GameBoardProps)
             device.
           </p>
         }
+        ending={
+          <>
+            <WhatIfButton view={view} people={people} instant={settings.speed === 'instant'} />
+            {ending}
+          </>
+        }
         between={
           <NextBand>
             <Button
               size="lg"
-              className="w-full bg-[#f0bd4e] font-semibold text-[#3a2500] hover:bg-[#f7cd6d] sm:w-auto"
+              className="min-w-0 flex-1 bg-[#f0bd4e] px-3 font-semibold whitespace-normal text-[#3a2500] hover:bg-[#f7cd6d] sm:flex-none sm:px-6"
               onClick={() => {
                 if (people.length > 1) setHolder(null);
                 run(() => game.act({ type: 'continue_to_next_round' }));
@@ -87,6 +94,7 @@ export function GameBoard({ game, settings, onChange, ...rest }: GameBoardProps)
             >
               Deal round {view.round + 2}: {rankName(view.wild_rank + 1)}s wild
             </Button>
+            <WhatIfButton view={view} people={people} instant={settings.speed === 'instant'} />
           </NextBand>
         }
       />

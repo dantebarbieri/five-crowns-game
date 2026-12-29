@@ -19,6 +19,7 @@ const SimulatorRoute = lazy(() => import('@/routes/simulator'));
 const ReplayRoute = lazy(() => import('@/routes/replay'));
 const OnlineRoute = lazy(() => import('@/routes/online'));
 const RoomRoute = lazy(() => import('@/routes/room'));
+const PartyRoute = lazy(() => import('@/routes/party'));
 const OnlineReplayRoute = lazy(() => import('@/routes/online-replay'));
 const GalleryRoute = lazy(() => import('@/routes/gallery'));
 
@@ -28,6 +29,7 @@ const TITLES: Record<string, string> = {
   simulator: 'Simulator',
   replay: 'Replays',
   online: 'Play online',
+  party: 'Join the table',
   gallery: 'Card gallery',
 };
 
@@ -148,6 +150,7 @@ export function App() {
               <Route path="replay" element={<ReplayRoute />} />
               <Route path="replay/:id" element={<OnlineReplayRoute />} />
               <Route path="online" element={<OnlineRoute />} />
+              <Route path="party/:id" element={<PartyRoute />} />
               <Route path="gallery" element={<GalleryRoute />} />
               <Route path="*" element={<NotFound />} />
             </Route>

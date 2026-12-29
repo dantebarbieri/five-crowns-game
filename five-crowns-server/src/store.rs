@@ -90,6 +90,9 @@ pub struct GameConfig {
     /// none are not reported to the accounts history.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub human_actions: u64,
+    /// The party link that opened the room, so it still leads there after a restart.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub party: Option<uuid::Uuid>,
 }
 
 fn is_zero(n: &u64) -> bool {

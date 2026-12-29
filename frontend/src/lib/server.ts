@@ -28,6 +28,12 @@ export interface SeatGrant {
   player_index?: number;
 }
 
+/** What a party link leads to. */
+export interface PartyGrant extends SeatGrant {
+  /** This browser opened the table. */
+  created: boolean;
+}
+
 export interface MyRoom {
   room_code: string;
   phase: RoomInfo['phase'];
@@ -71,6 +77,8 @@ export interface RoomState {
   ledger?: 'rated' | 'casual';
   /** Set for tables made by matchmaking. */
   queue?: 'waiting' | 'starting' | 'playing';
+  /** Set for tables opened by a party link. */
+  party?: string;
 }
 
 export type ServerMessage =
@@ -137,7 +145,7 @@ const ROOMS_KEY = 'five-crowns.rooms';
 const NAME_KEY = 'five-crowns.name';
 const MAX_ROOMS = 12;
 
-type Sessions = [code: string, session: string][];
+type Sessions = [code: string, session: string, partyLink?: string][];
 
 function sessions(): Sessions {
   try {
@@ -160,13 +168,18 @@ export const heldRooms = (): string[] => sessions().map(([code]) => code);
 
 export const sessionFor = (code: string): string | null => sessions().find(([c]) => c === code)?.[1] ?? null;
 
-export function holdRoom(code: string, session: string): void {
-  store(ROOMS_KEY, JSON.stringify([[code, session], ...sessions().filter(([c]) => c !== code)].slice(0, MAX_ROOMS)));
+/** The way back to a party's table for someone who lost their seat. */
+export const partyLinkFor = (code: string): string | undefined => sessions().find(([c]) => c === code)?.[2];
+
+export function holdRoom(code: string, session: string, partyLink = partyLinkFor(code)): void {
+  store(ROOMS_KEY, JSON.stringify([[code, session, partyLink], ...sessions().filter(([c]) => c !== code)].slice(0, MAX_ROOMS)));
 }
 
 export function forgetRoom(code: string): void {
   store(ROOMS_KEY, JSON.stringify(sessions().filter(([c]) => c !== code)));
 }
 
+/** The longest name the server keeps. */
+export const MAX_NAME = 20;
 export const savedName = () => localStorage.getItem(NAME_KEY) ?? '';
 export const saveName = (name: string) => store(NAME_KEY, name.trim());

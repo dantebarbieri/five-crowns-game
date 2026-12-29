@@ -26,7 +26,9 @@ export interface OnlineGame {
 }
 
 export type Link =
-  { state: 'connecting' | 'open' | 'reconnecting' | 'replaced' } | { state: 'gone' | 'refused'; reason: string };
+  { state: 'connecting' | 'open' | 'reconnecting' | 'replaced' } | { state: 'refused'; reason: string }
+  /** `told` means it happened while they were here. */
+  | { state: 'gone'; reason: string; told: boolean };
 
 /** How long to wait before the nth reconnection attempt. */
 export function retryDelay(attempt: number): number {
@@ -101,7 +103,9 @@ export function useRoom(
       clearTimeout(resend);
       clearTimeout(silence);
       setUpdating(false);
-      if (why === GONE) return setLink({ state: 'gone', reason: farewell || 'This table is no longer open.' });
+      if (why === GONE) {
+        return setLink({ state: 'gone', reason: farewell || 'This table is no longer open.', told: farewell !== '' });
+      }
       if (why === REPLACED) return setLink({ state: 'replaced' });
       if (why === POLICY || why === REVOKED) {
         refusals += 1;

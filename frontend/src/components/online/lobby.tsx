@@ -148,7 +148,8 @@ export function Lobby(props: LobbyProps) {
   const host = you !== null && you === room.creator;
   const rules = ruleSet(room.rules);
   const open = room.players.filter((p) => p.player_type.kind === 'Empty');
-  const bots = room.players.length - open.length - room.players.filter((p) => p.player_type.kind === 'Human').length;
+  const taken = room.players.length - open.length;
+  const bots = taken - room.players.filter((p) => p.player_type.kind === 'Human').length;
   const timer = room.turn_timer_secs;
 
   if (room.queue) {
@@ -176,20 +177,27 @@ export function Lobby(props: LobbyProps) {
           </h2>
           <Seats {...props} host={host} />
           {host && open.length > 0 && (
-            <Button
-              variant="outline"
-              onClick={() =>
-                open.forEach(({ slot }, i) =>
-                  send({
-                    type: 'ConfigureSlot',
-                    slot,
-                    player_type: `Bot:${FILL[(bots + i) % FILL.length]}`,
-                  }),
-                )
-              }
-            >
-              <Bot aria-hidden /> Fill open seats with bots
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                onClick={() =>
+                  open.forEach(({ slot }, i) =>
+                    send({
+                      type: 'ConfigureSlot',
+                      slot,
+                      player_type: `Bot:${FILL[(bots + i) % FILL.length]}`,
+                    }),
+                  )
+                }
+              >
+                <Bot aria-hidden /> Fill open seats with bots
+              </Button>
+              {taken >= rules.min_players && (
+                <Button variant="outline" onClick={() => send({ type: 'SetNumPlayers', num_players: taken })}>
+                  <Armchair aria-hidden /> Remove open seats
+                </Button>
+              )}
+            </div>
           )}
           {bots > 0 && <Levels />}
           {room.spectators.length > 0 && (

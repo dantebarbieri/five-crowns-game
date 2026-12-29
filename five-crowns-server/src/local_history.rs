@@ -168,6 +168,7 @@ pub fn verify(
         started_at: Some(started_at),
         forfeits: vec![],
         human_actions: 0,
+        party: None,
     };
 
     let mut game = bundle::new_game(&seats, &config).map_err(invalid)?;

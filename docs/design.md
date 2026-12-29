@@ -265,6 +265,11 @@ The link belongs to its table: it is saved with a running game, and once the tab
 the same link opens a new one. The page sends along the session it holds for that table,
 so a refresh returns to the same seat. It waits at most two seconds for the account.
 
+Copies of the site from before party links have a service worker that answers every address
+outside `/api/`, so they would say there is no page at the link. `party-takeover.js`
+replaces such a worker at once and loads the link again. It does this one time only; later
+updates ask first. It can go once nobody has a copy that old.
+
 ### Moves
 
 Each action carries the `seq` of the state it answers. Any other `seq` is refused, so a

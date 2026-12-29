@@ -33,6 +33,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ['/party-takeover.js'],
         globPatterns: ['**/*.{js,css,html,wasm,png,svg,woff2}'],
         navigateFallback: '/index.html',
         // A party link needs the server anyway, so it always opens the newest version.

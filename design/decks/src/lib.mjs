@@ -63,7 +63,7 @@ export function edge(suit, w, f, { step = 25, h = H } = {}) {
   let d = ''
   for (let i = 0; i < k; i++) {
     const y = i * step
-    if (suit === 'spades') d += `M0 ${y}H${w * 0.4}V${y + step}H0Z`
+    if (suit === 'spades') d += `M0 ${y}H${w * 0.6}V${y + step}H0Z`
     if (suit === 'hearts') d += `M0 ${y}A${w} ${step / 2} 0 0 1 0 ${y + step}Z`
     if (suit === 'diamonds') d += `M0 ${y}L${w} ${y + step / 2}L0 ${y + step}Z`
     if (suit === 'clubs') d += `M${w * 0.15} ${y + step / 2}a${w * 0.42} ${w * 0.42} 0 1 0 ${w * 0.84} 0a${w * 0.42} ${w * 0.42} 0 1 0 ${-w * 0.84} 0Z`
@@ -71,3 +71,7 @@ export function edge(suit, w, f, { step = 25, h = H } = {}) {
   }
   return P(d, f)
 }
+
+/** The joker's own mark: five dots in a ring, so that nobody reads it as a Jack or a star. */
+export const five = (x, y, r, colors) =>
+  part('mark', 'spin', x, y, 0, times(5, (i) => { const [u, v] = polar(x, y, r * 0.66, -90 + i * 72); return C(u, v, r * 0.34, colors[i]) }))

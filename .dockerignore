@@ -1,0 +1,22 @@
+.git/
+.github/
+.gitignore
+.vscode/
+.idea/
+.DS_Store
+
+# Always rebuilt inside the images
+target/
+frontend/pkg/
+frontend/dist/
+frontend/dev-dist/
+frontend/node_modules/
+frontend/test-results/
+frontend/playwright-report/
+
+# Secrets and local state never belong in an image
+.env
+.env.*
+!.env.example
+data/
+*.log

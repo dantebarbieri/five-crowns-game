@@ -1,0 +1,58 @@
+import type { Page } from '@playwright/test';
+
+const ACCOUNTS = 'https://accounts.test';
+const FRAME = `<script>
+addEventListener('message', ({ data, origin, source }) => {
+  if (data?.type !== 'token') return;
+  source.postMessage({ protocol: data.protocol, id: data.id, type: 'token', result: {
+    access_token: 'token-' + data.scope, expires_at: Date.now() / 1000 + 3600,
+    account: { id: '00000000-0000-4000-8000-000000000001', name: 'Robin', kind: 'full', flag: 'US' },
+  } }, origin);
+});
+</script>`;
+
+/** Stands in for the accounts service; the game server behind the page is real. */
+export async function signIn(page: Page) {
+  const service = {
+    state: { state: 'none' } as Record<string, unknown>,
+    queued: null as unknown,
+    saved: [] as unknown[],
+    /** While false, the accounts service cannot be reached. */
+    up: true,
+  };
+  await page.route('**/api/meta', async (route) => {
+    const meta = await (await route.fetch()).json();
+    const pools = ['standard', 'aunt_janet'].map((rules) => ({
+      rules,
+      rated: `${rules}-rated`,
+      casual: `${rules}-casual`,
+    }));
+    await route.fulfill({ json: { ...meta, accounts: { public_url: ACCOUNTS, rules_version: '1', pools } } });
+  });
+  await page.route('**/api/me/rooms', (route) => route.fulfill({ json: [] }));
+  await page.route('**/api/history/local', (route) => {
+    service.saved.push(route.request().postDataJSON());
+    return route.fulfill({ json: { status: 'stored' } });
+  });
+  await page.route(`${ACCOUNTS}/**`, (route) => {
+    const request = route.request();
+    const { pathname } = new URL(request.url());
+    const headers = {
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Headers': '*, Authorization, Content-Type, Last-Event-ID',
+      'Access-Control-Allow-Methods': 'GET, POST, DELETE',
+    };
+    if (!service.up) return route.abort();
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+    if (pathname === '/frame') return route.fulfill({ contentType: 'text/html', body: FRAME });
+    if (pathname === '/v1/events') return route.fulfill({ headers, contentType: 'text/event-stream', body: ':\n\n' });
+    if (pathname === '/v1/me/games') return route.fulfill({ headers, json: { games: [] } });
+    if (pathname === '/v1/matchmaking/queue') {
+      service.queued = request.method() === 'POST' ? request.postDataJSON() : null;
+      service.state = { state: service.queued ? 'queued' : 'none' };
+    }
+    if (pathname.endsWith('/accept')) service.state = { ...service.state, state: 'creating' };
+    return route.fulfill({ headers, json: service.state });
+  });
+  return service;
+}

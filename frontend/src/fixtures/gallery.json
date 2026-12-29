@@ -1,0 +1,1085 @@
+{
+  "hands": [
+    {
+      "title": "Round 1, after drawing",
+      "wild_rank": 3,
+      "cards": [
+        "3*",
+        "9H",
+        "9C",
+        "JD"
+      ],
+      "best": {
+        "melds": [
+          {
+            "kind": {
+              "type": "book",
+              "rank": 9
+            },
+            "cards": [
+              "9H",
+              "9C",
+              "3*"
+            ]
+          }
+        ],
+        "leftover": [
+          "JD"
+        ],
+        "points": 11
+      }
+    },
+    {
+      "title": "Round 6, halfway",
+      "wild_rank": 8,
+      "cards": [
+        "5C",
+        "6C",
+        "8C",
+        "QH",
+        "QS",
+        "Joker",
+        "4D",
+        "10*",
+        "10D"
+      ],
+      "best": {
+        "melds": [
+          {
+            "kind": {
+              "type": "book",
+              "rank": 10
+            },
+            "cards": [
+              "10*",
+              "10D",
+              "Joker"
+            ]
+          },
+          {
+            "kind": {
+              "type": "book",
+              "rank": 12
+            },
+            "cards": [
+              "QH",
+              "QS",
+              "8C"
+            ]
+          }
+        ],
+        "leftover": [
+          "5C",
+          "6C",
+          "4D"
+        ],
+        "points": 15
+      }
+    },
+    {
+      "title": "Round 11, 14 cards",
+      "wild_rank": 13,
+      "cards": [
+        "KH",
+        "7*",
+        "8*",
+        "9*",
+        "Joker",
+        "QC",
+        "QD",
+        "QH",
+        "4S",
+        "5S",
+        "5D",
+        "JC",
+        "10H",
+        "3C"
+      ],
+      "best": {
+        "melds": [
+          {
+            "kind": {
+              "type": "run",
+              "suit": "stars",
+              "start": 7
+            },
+            "cards": [
+              "7*",
+              "8*",
+              "9*"
+            ]
+          },
+          {
+            "kind": {
+              "type": "book",
+              "rank": 12
+            },
+            "cards": [
+              "QH",
+              "QC",
+              "QD"
+            ]
+          },
+          {
+            "kind": {
+              "type": "book",
+              "rank": 11
+            },
+            "cards": [
+              "JC",
+              "Joker",
+              "KH"
+            ]
+          }
+        ],
+        "leftover": [
+          "10H",
+          "3C",
+          "4S",
+          "5S",
+          "5D"
+        ],
+        "points": 27
+      }
+    },
+    {
+      "title": "Round 11, ready to go out",
+      "wild_rank": 13,
+      "cards": [
+        "3H",
+        "4H",
+        "5H",
+        "6H",
+        "K*",
+        "9C",
+        "9D",
+        "9S",
+        "9C",
+        "JD",
+        "QD",
+        "KD",
+        "10S",
+        "Joker"
+      ],
+      "best": {
+        "melds": [
+          {
+            "kind": {
+              "type": "run",
+              "suit": "hearts",
+              "start": 3
+            },
+            "cards": [
+              "3H",
+              "4H",
+              "5H",
+              "6H"
+            ]
+          },
+          {
+            "kind": {
+              "type": "book",
+              "rank": 9
+            },
+            "cards": [
+              "9C",
+              "9C",
+              "9S",
+              "9D"
+            ]
+          },
+          {
+            "kind": {
+              "type": "book",
+              "rank": 10
+            },
+            "cards": [
+              "10S",
+              "Joker",
+              "KD"
+            ]
+          },
+          {
+            "kind": {
+              "type": "run",
+              "suit": "diamonds",
+              "start": 11
+            },
+            "cards": [
+              "JD",
+              "QD",
+              "K*"
+            ]
+          }
+        ],
+        "leftover": [],
+        "points": 0
+      }
+    }
+  ],
+  "standard_table": {
+    "rules": "standard",
+    "viewer": 0,
+    "player_names": [
+      "You",
+      "Priya",
+      "Marco",
+      "June"
+    ],
+    "phase": "draw",
+    "current_player": 0,
+    "round": 6,
+    "num_rounds": 11,
+    "wild_rank": 9,
+    "dealer": 3,
+    "hand": [
+      "6C",
+      "7*",
+      "8C",
+      "7C",
+      "3S",
+      "6H",
+      "9D",
+      "6*",
+      "10C"
+    ],
+    "hand_sizes": [
+      9,
+      9,
+      9,
+      9
+    ],
+    "deck_remaining": 71,
+    "piles": [
+      [
+        "Q*",
+        "JS",
+        "8*",
+        "JH",
+        "8H",
+        "10*",
+        "KH",
+        "8D",
+        "10*"
+      ]
+    ],
+    "pile_owners": [
+      null
+    ],
+    "drawable_piles": [
+      0
+    ],
+    "can_draw_from_deck": true,
+    "drawn": null,
+    "can_go_out": null,
+    "known_cards": [
+      [
+        "6*",
+        "10C"
+      ],
+      [],
+      [
+        "10H"
+      ],
+      [
+        "K*"
+      ]
+    ],
+    "laid": [],
+    "turns": [
+      {
+        "player": 0,
+        "source": {
+          "from": "pile",
+          "pile": 0
+        },
+        "drawn": "6*",
+        "discard": "Q*",
+        "discard_pile": 0
+      },
+      {
+        "player": 1,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "10H",
+        "discard_pile": 0
+      },
+      {
+        "player": 2,
+        "source": {
+          "from": "pile",
+          "pile": 0
+        },
+        "drawn": "10H",
+        "discard": "K*",
+        "discard_pile": 0
+      },
+      {
+        "player": 3,
+        "source": {
+          "from": "pile",
+          "pile": 0
+        },
+        "drawn": "K*",
+        "discard": "10C",
+        "discard_pile": 0
+      },
+      {
+        "player": 0,
+        "source": {
+          "from": "pile",
+          "pile": 0
+        },
+        "drawn": "10C",
+        "discard": "JS",
+        "discard_pile": 0
+      },
+      {
+        "player": 1,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "8*",
+        "discard_pile": 0
+      },
+      {
+        "player": 2,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "JH",
+        "discard_pile": 0
+      },
+      {
+        "player": 3,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "8H",
+        "discard_pile": 0
+      },
+      {
+        "player": 0,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "10*",
+        "discard_pile": 0
+      },
+      {
+        "player": 1,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "KH",
+        "discard_pile": 0
+      },
+      {
+        "player": 2,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "8D",
+        "discard_pile": 0
+      },
+      {
+        "player": 3,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "10*",
+        "discard_pile": 0
+      }
+    ],
+    "went_out": null,
+    "final_turn": false,
+    "totals": [
+      90,
+      24,
+      92,
+      63
+    ],
+    "round_points": [
+      [
+        0,
+        0,
+        17,
+        17
+      ],
+      [
+        0,
+        24,
+        3,
+        6
+      ],
+      [
+        41,
+        0,
+        37,
+        15
+      ],
+      [
+        0,
+        0,
+        10,
+        25
+      ],
+      [
+        3,
+        0,
+        0,
+        0
+      ],
+      [
+        46,
+        0,
+        25,
+        0
+      ]
+    ],
+    "results": null,
+    "closed_by_lap_limit": false,
+    "winners": []
+  },
+  "aunt_janet_table": {
+    "rules": "aunt_janet",
+    "viewer": 0,
+    "player_names": [
+      "You",
+      "Janet",
+      "Priya",
+      "Marco",
+      "June",
+      "Theo",
+      "Wren"
+    ],
+    "phase": "draw",
+    "current_player": 0,
+    "round": 10,
+    "num_rounds": 11,
+    "wild_rank": 13,
+    "dealer": 3,
+    "hand": [
+      "7S",
+      "10S",
+      "3*",
+      "KC",
+      "3D",
+      "8C",
+      "Joker",
+      "7H",
+      "4H",
+      "5D",
+      "10H",
+      "5C",
+      "5*"
+    ],
+    "hand_sizes": [
+      13,
+      13,
+      13,
+      13,
+      13,
+      13,
+      13
+    ],
+    "deck_remaining": 18,
+    "piles": [
+      [],
+      [
+        "JH"
+      ],
+      [],
+      [
+        "QC"
+      ],
+      [
+        "6C"
+      ],
+      [
+        "JS",
+        "9H"
+      ],
+      [
+        "QS",
+        "JD"
+      ]
+    ],
+    "pile_owners": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ],
+    "drawable_piles": [
+      1,
+      3,
+      4,
+      5,
+      6
+    ],
+    "can_draw_from_deck": true,
+    "drawn": null,
+    "can_go_out": null,
+    "known_cards": [
+      [],
+      [],
+      [],
+      [],
+      [
+        "Q*"
+      ],
+      [
+        "QH"
+      ],
+      [
+        "9S"
+      ]
+    ],
+    "laid": [],
+    "turns": [
+      {
+        "player": 4,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "9S",
+        "discard_pile": 4
+      },
+      {
+        "player": 5,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "JS",
+        "discard_pile": 5
+      },
+      {
+        "player": 6,
+        "source": {
+          "from": "pile",
+          "pile": 4
+        },
+        "drawn": "9S",
+        "discard": "QS",
+        "discard_pile": 6
+      },
+      {
+        "player": 0,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "Q*",
+        "discard_pile": 0
+      },
+      {
+        "player": 1,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "JH",
+        "discard_pile": 1
+      },
+      {
+        "player": 2,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "QH",
+        "discard_pile": 2
+      },
+      {
+        "player": 3,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "QC",
+        "discard_pile": 3
+      },
+      {
+        "player": 4,
+        "source": {
+          "from": "pile",
+          "pile": 0
+        },
+        "drawn": "Q*",
+        "discard": "6C",
+        "discard_pile": 4
+      },
+      {
+        "player": 5,
+        "source": {
+          "from": "pile",
+          "pile": 2
+        },
+        "drawn": "QH",
+        "discard": "9H",
+        "discard_pile": 5
+      },
+      {
+        "player": 6,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "JD",
+        "discard_pile": 6
+      }
+    ],
+    "went_out": null,
+    "final_turn": false,
+    "totals": [
+      89,
+      76,
+      92,
+      83,
+      85,
+      97,
+      111
+    ],
+    "round_points": [
+      [
+        0,
+        0,
+        20,
+        0,
+        0,
+        0,
+        26
+      ],
+      [
+        0,
+        32,
+        0,
+        3,
+        3,
+        7,
+        25
+      ],
+      [
+        11,
+        6,
+        0,
+        3,
+        15,
+        3,
+        6
+      ],
+      [
+        27,
+        29,
+        10,
+        19,
+        8,
+        0,
+        22
+      ],
+      [
+        0,
+        0,
+        40,
+        22,
+        5,
+        25,
+        4
+      ],
+      [
+        17,
+        3,
+        6,
+        0,
+        23,
+        34,
+        7
+      ],
+      [
+        11,
+        0,
+        0,
+        12,
+        0,
+        8,
+        18
+      ],
+      [
+        0,
+        3,
+        0,
+        17,
+        0,
+        0,
+        0
+      ],
+      [
+        10,
+        3,
+        0,
+        0,
+        3,
+        10,
+        3
+      ],
+      [
+        13,
+        0,
+        16,
+        7,
+        28,
+        10,
+        0
+      ]
+    ],
+    "results": null,
+    "closed_by_lap_limit": false,
+    "winners": []
+  },
+  "last_turns": {
+    "rules": "aunt_janet",
+    "viewer": 0,
+    "player_names": [
+      "You",
+      "Janet",
+      "Priya",
+      "Marco"
+    ],
+    "phase": "discard",
+    "current_player": 0,
+    "round": 8,
+    "num_rounds": 11,
+    "wild_rank": 11,
+    "dealer": 2,
+    "hand": [
+      "10H",
+      "9S",
+      "10D",
+      "KS",
+      "J*",
+      "Joker",
+      "6H",
+      "K*",
+      "9H",
+      "10*",
+      "KD",
+      "10C"
+    ],
+    "hand_sizes": [
+      12,
+      11,
+      11,
+      11
+    ],
+    "deck_remaining": 67,
+    "piles": [
+      [],
+      [],
+      [
+        "KC",
+        "8H"
+      ],
+      [
+        "8S",
+        "5S"
+      ]
+    ],
+    "pile_owners": [
+      0,
+      1,
+      2,
+      3
+    ],
+    "drawable_piles": [],
+    "can_draw_from_deck": false,
+    "drawn": {
+      "source": {
+        "from": "pile",
+        "pile": 1
+      },
+      "card": "10C"
+    },
+    "can_go_out": null,
+    "known_cards": [
+      [
+        "KD",
+        "10C"
+      ],
+      [
+        "6*"
+      ],
+      [
+        "3*",
+        "3H",
+        "3S",
+        "3D",
+        "J*",
+        "6*",
+        "7*",
+        "8*",
+        "Q*",
+        "QH",
+        "QH"
+      ],
+      [
+        "4*",
+        "4H",
+        "4S",
+        "4S",
+        "7H",
+        "7C",
+        "7S",
+        "QS",
+        "QD",
+        "JD"
+      ]
+    ],
+    "laid": [
+      {
+        "player": 2,
+        "melds": [
+          {
+            "kind": {
+              "type": "book",
+              "rank": 3
+            },
+            "cards": [
+              "3*",
+              "3H",
+              "3S",
+              "3D",
+              "J*"
+            ]
+          },
+          {
+            "kind": {
+              "type": "run",
+              "suit": "stars",
+              "start": 6
+            },
+            "cards": [
+              "6*",
+              "7*",
+              "8*"
+            ]
+          },
+          {
+            "kind": {
+              "type": "book",
+              "rank": 12
+            },
+            "cards": [
+              "Q*",
+              "QH",
+              "QH"
+            ]
+          }
+        ],
+        "leftover_count": 0
+      },
+      {
+        "player": 3,
+        "melds": [
+          {
+            "kind": {
+              "type": "book",
+              "rank": 4
+            },
+            "cards": [
+              "4*",
+              "4H",
+              "4S",
+              "4S"
+            ]
+          },
+          {
+            "kind": {
+              "type": "book",
+              "rank": 7
+            },
+            "cards": [
+              "7H",
+              "7C",
+              "7S"
+            ]
+          },
+          {
+            "kind": {
+              "type": "book",
+              "rank": 12
+            },
+            "cards": [
+              "QS",
+              "QD",
+              "JD"
+            ]
+          }
+        ],
+        "leftover_count": 1
+      }
+    ],
+    "turns": [
+      {
+        "player": 3,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "6*",
+        "discard_pile": 3
+      },
+      {
+        "player": 0,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "7*",
+        "discard_pile": 0
+      },
+      {
+        "player": 1,
+        "source": {
+          "from": "pile",
+          "pile": 3
+        },
+        "drawn": "6*",
+        "discard": "KD",
+        "discard_pile": 1
+      },
+      {
+        "player": 2,
+        "source": {
+          "from": "pile",
+          "pile": 0
+        },
+        "drawn": "7*",
+        "discard": "KC",
+        "discard_pile": 2
+      },
+      {
+        "player": 3,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "8S",
+        "discard_pile": 3
+      },
+      {
+        "player": 0,
+        "source": {
+          "from": "pile",
+          "pile": 1
+        },
+        "drawn": "KD",
+        "discard": "7S",
+        "discard_pile": 0
+      },
+      {
+        "player": 1,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "10C",
+        "discard_pile": 1
+      },
+      {
+        "player": 2,
+        "source": {
+          "from": "deck"
+        },
+        "drawn": null,
+        "discard": "8H",
+        "discard_pile": 2
+      },
+      {
+        "player": 3,
+        "source": {
+          "from": "pile",
+          "pile": 0
+        },
+        "drawn": "7S",
+        "discard": "5S",
+        "discard_pile": 3
+      }
+    ],
+    "went_out": 2,
+    "final_turn": true,
+    "totals": [
+      85,
+      153,
+      35,
+      42
+    ],
+    "round_points": [
+      [
+        0,
+        25,
+        23,
+        0
+      ],
+      [
+        3,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        41,
+        3,
+        7
+      ],
+      [
+        35,
+        30,
+        0,
+        0
+      ],
+      [
+        3,
+        0,
+        3,
+        0
+      ],
+      [
+        3,
+        6,
+        6,
+        0
+      ],
+      [
+        41,
+        47,
+        0,
+        0
+      ],
+      [
+        0,
+        4,
+        0,
+        35
+      ]
+    ],
+    "results": null,
+    "closed_by_lap_limit": false,
+    "winners": []
+  }
+}

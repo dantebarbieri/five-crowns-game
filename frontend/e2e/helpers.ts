@@ -1,0 +1,138 @@
+import { readFileSync } from 'node:fs';
+import { test, type Page } from '@playwright/test';
+import { best_turn, initSync, LocalGame } from '../pkg/five_crowns_wasm.js';
+
+export interface TestSeat {
+  name: string;
+  strategy: string | null;
+}
+
+/** Choose the lineup and speed before the app starts, and the deal, so that no test depends on luck. */
+export async function prepare(page: Page, rules: string, seats: TestSeat[], settings: object = { speed: 'instant' }) {
+  await page.addInitScript(
+    ([setup, options]) => {
+      localStorage.setItem('five-crowns.setup', setup);
+      if (!localStorage.getItem('five-crowns.settings')) localStorage.setItem('five-crowns.settings', options);
+      // The app asks for exactly this when it picks a seed.
+      const random = crypto.getRandomValues.bind(crypto);
+      crypto.getRandomValues = <T extends ArrayBufferView>(array: T): T => {
+        if (!(array instanceof Uint32Array) || array.length !== 2) return random(array as never) as T;
+        array.set([0, 90]);
+        return array;
+      };
+    },
+    [JSON.stringify({ rules, seats }), JSON.stringify(settings)],
+  );
+}
+
+export async function deal(page: Page) {
+  await page.goto('/play');
+  await page.getByRole('button', { name: 'Deal the first round' }).click();
+  await page.waitForURL(/\/play\/.+/);
+}
+
+export const hand = (page: Page) => page.getByRole('group', { name: 'Your hand' }).getByRole('button');
+
+/** Waits until everything that moves has come to rest, however long this machine takes. */
+export async function settled(page: Page) {
+  await page.waitForFunction(() => {
+    const still = document.getAnimations().length === 0;
+    const w = window as unknown as { still?: number };
+    // Twice in a row, since one move can start the next.
+    w.still = still ? (w.still ?? 0) + 1 : 0;
+    return w.still > 2;
+  });
+}
+
+/** Says how far a long game has come, so a slow run can be told from a stuck one. */
+export function tracker(label: string) {
+  const start = Date.now();
+  let round = 0;
+  let turns = 0;
+  let since = start;
+  const say = (text: string) =>
+    console.log(
+      `${new Date().toISOString()} [${test.info().project.name}] ${label}: ${text}, ${((Date.now() - start) / 1000).toFixed(1)} s`,
+    );
+  return {
+    /** Call after every turn taken by hand. */
+    async turn(page: Page) {
+      turns += 1;
+      const now = Number(
+        /Round (\d+)\//.exec((await page.getByText(/^Round \d+\//).textContent()) ?? '')?.[1] ?? round,
+      );
+      if (now === round) return;
+      if (round > 0) say(`round ${now}, ${turns} turns, ${Math.round((Date.now() - since) / turns)} ms a turn`);
+      round = now;
+      turns = 0;
+      since = Date.now();
+    },
+    done: () => say('finished'),
+  };
+}
+
+/** The deck, while it can be drawn from. A deck that was just used stays focusable, so `:enabled` is not enough. */
+export const openDeck = (page: Page) => page.getByRole('button', { name: /^Deck/, disabled: false });
+
+/** Take one full turn the way the hints suggest. */
+export async function takeTurn(page: Page) {
+  await page.getByRole('button', { name: /^Deck/ }).click();
+  // Online, the card arrives a moment later.
+  const finish = page.getByRole('button', { name: /^(Discard$|Discard the|Lay down$|Go out$)/ }).first();
+  await finish.waitFor();
+  await page.getByRole('button', { name: 'Suggest melds' }).click();
+  const goOut = page.getByRole('button', { name: 'Go out', exact: true });
+  const layDown = page.getByRole('button', { name: 'Lay down', exact: true });
+  if (await goOut.isVisible()) await goOut.click();
+  else if (await layDown.isVisible()) await layDown.click();
+  else await page.getByRole('button', { name: /^Discard the/ }).click();
+  // Online, the turn is over once the server says so.
+  await finish.waitFor({ state: 'hidden' });
+}
+
+export const BOTS = ['Mia', 'Leo', 'Zoe', 'Max', 'Eva', 'Sam'].map((name, i) => ({
+  name,
+  strategy: ['Warden', 'Actuary', 'Booker', 'Greedy', 'Purist', 'Dumper'][i],
+}));
+export const YOU: TestSeat = { name: 'You', strategy: null };
+
+/**
+ * A save in which seat 0 is about to draw in the given round, played there by the
+ * engine itself, so tests of a position never depend on luck. With `laid`, seat 0
+ * is on its last turn and at least that many hands are down.
+ */
+export function positionInRound(rules: string, seats: TestSeat[], round: number, minTurns = 0, laid = -1): string {
+  initSync({ module: readFileSync(new URL('../pkg/five_crowns_wasm_bg.wasm', import.meta.url)) });
+  for (let seed = 1; ; seed += 1) {
+    const game = new LocalGame(JSON.stringify({ rules, seats, seed }));
+    for (;;) {
+      if (game.bot_act()) continue;
+      const view = JSON.parse(game.view(0));
+      if (view.phase === 'game_over' || view.round + 1 > round) break;
+      if (view.phase === 'round_over') {
+        game.act('{"type":"continue_to_next_round"}');
+        continue;
+      }
+      if (view.phase === 'draw') {
+        const fits = laid < 0 ? !view.final_turn : view.final_turn && view.laid.length >= laid;
+        if (view.round + 1 === round && fits && view.turns.length >= minTurns) return game.save();
+        game.act('{"type":"draw_from_deck"}');
+        continue;
+      }
+      const { discard, layout } = JSON.parse(best_turn(JSON.stringify(view.hand), view.wild_rank));
+      const melds = layout.melds.map((m: { cards: string[] }) => m.cards);
+      const type = view.final_turn ? 'lay_down' : layout.points === 0 ? 'go_out' : 'discard';
+      game.act(JSON.stringify(type === 'discard' ? { type, card: discard } : { type, discard, melds }));
+    }
+    game.free();
+  }
+}
+
+export async function openSave(page: Page, text: string) {
+  await page.goto('/play');
+  await page
+    .getByLabel('Save file')
+    .setInputFiles({ name: 'game.json', mimeType: 'application/json', buffer: Buffer.from(text) });
+  await page.getByRole('link', { name: 'Continue', exact: true }).first().click();
+  await page.waitForURL(/\/play\/.+/);
+}

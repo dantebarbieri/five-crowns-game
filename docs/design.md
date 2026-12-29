@@ -333,12 +333,23 @@ accepts on a first deploy.
 
 ## Cards and layout
 
-All art is original SVG in `frontend/src/components/cards`. Nothing is copied from
+All art is original SVG in `frontend/src/decks`. Nothing is copied from
 the publisher.
 
-- **Suits** differ in shape as well as color.
-- **Wilds** turn to gold paper with a five-color edge, a crown under the suit, and a
-  WILD ribbon down the edge. All of it stays clear of the pips, so they can be counted,
+- **Five decks** to choose from, in the game's options and in the gallery: Five Trades, which
+  everyone starts with, Nocturne, Lamplight, Regalia and Original. `five-crowns.deck` in local
+  storage holds the choice, so it belongs to the device, and at an online table everyone sees
+  their own. A name it does not know counts as Five Trades.
+- **A deck is one lazy chunk** that exports a `Deck` (`decks/deck.ts`). The page waits for the
+  saved one before it draws a card, so the wrong deck never shows. The picker loads the rest
+  for its previews, and the service worker keeps all of them for use offline. Everything that
+  shows a suit or the color of a card asks `useDeck()`.
+- **Four decks are SVG text** in a box of 250 by 350, made with `decks/draw.ts` and turned into
+  components by `decks/drawn.tsx`. Their ranks are outlines, so no font loads for them; the
+  fonts and the sketches behind the decks are in `design/decks`.
+- **Suits** differ in shape as well as color, in every deck.
+- **Wilds** get other paper, a crown under the suit and the word WILD in every deck. In
+  Original that is gold paper with a five-color edge and a WILD ribbon down the edge. All of it stays clear of the pips, so they can be counted,
   and inside the strip that stays visible in a fan.
 - **Corners** hold rank, suit and crown in the left quarter of the card, so an
   overlapped card is still readable. Below 50 px wide, a card drops its pips for one
@@ -362,8 +373,9 @@ the publisher.
 - **Pick-ups** are listed since your last turn, with the card and whose pile it left, and
   the card travels to the player who took it.
 - **Pictures move once** when a card is drawn, discarded or turns wild, then rest.
-  Each of the 15 court cards and the joker has its own gesture.
-  Art is built from `part-*` groups that CSS animates by `data-play`. Nothing waits for
+  In Original each of the 15 court cards and the joker has its own gesture; in the others
+  number cards move too. Art is built from `part-*` or `mv-*` groups that CSS animates by
+  `data-play`. Nothing waits for
   the motion, `playMs` shortens or skips it, reduced motion turns it off, and a
   face-down card never gets it, so a hidden draw gives nothing away.
 
@@ -415,7 +427,10 @@ crate's test double. `node scripts/shots.mjs` retakes the review screenshots.
 
 `e2e/audit.ts` measures a page for things that overlap, stick out, are cut off, too small to
 tap or covered. `layout.spec.ts` runs it on the main states at four sizes of phone, and
-`node scripts/sweep.mjs <out> <webkit|chromium> [filter] [large]` on every state at ten.
+`node scripts/sweep.mjs <out> <webkit|chromium> [filter] [large]` on every state at ten,
+with `DECK` for a deck other than the first. It does not judge the cards themselves:
+`node scripts/decks.mjs <out>` photographs a full hand in every deck to look at. `WEB_PORT`
+and `API_PORT` move all of these to other ports, next to a copy that is already running.
 
 Whole games run with reduced motion, and a shorter test covers normal motion. Long games
 log each round with its time per turn, so a slow run can be told from a stuck one. CI gives

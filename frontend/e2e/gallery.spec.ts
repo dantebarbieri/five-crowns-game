@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { DECKS, useDeck } from './helpers';
 
 /** Notes every picture animation as it starts, so a slow machine cannot miss a short one. */
 const recordGestures = (page: Page) =>
@@ -16,26 +17,33 @@ const running = (page: Page) =>
     .locator('#pictures')
     .evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a instanceof CSSAnimation).length);
 
-test('every pictured card has its own gesture, played once', async ({ page }) => {
-  await page.goto('/gallery');
-  const cards = page.locator('#pictures').getByRole('button');
-  await expect(cards).toHaveCount(17);
-  await recordGestures(page);
-  for (const card of await cards.all()) await card.click();
-  await expect.poll(async () => (await gestures(page)).filter((names) => names.length === 0)).toEqual([]);
-  await expect.poll(() => running(page)).toBe(0);
-  const all = (await gestures(page)).map((names) => names.sort().join());
-  expect(new Set(all).size).toBe(17);
-  // Nothing starts over once it has ended.
-  await page.waitForTimeout(500);
-  expect((await gestures(page)).map((names) => names.sort().join())).toEqual(all);
-});
+for (const deck of DECKS) {
+  test(`every pictured card moves once, ${deck}`, async ({ page }) => {
+    await useDeck(page, deck);
+    await page.goto('/gallery');
+    const cards = page.locator('#pictures').getByRole('button');
+    await expect(cards).toHaveCount(17);
+    await recordGestures(page);
+    for (const card of await cards.all()) await card.click();
+    await expect.poll(async () => (await gestures(page)).filter((names) => names.length === 0)).toEqual([]);
+    await expect.poll(() => running(page)).toBe(0);
+    const all = (await gestures(page)).map((names) => names.sort().join());
+    // The court cards of the original deck each have a gesture of their own.
+    if (deck === 'original') expect(new Set(all).size).toBe(17);
+    // Nothing starts over once it has ended.
+    await page.waitForTimeout(500);
+    expect((await gestures(page)).map((names) => names.sort().join())).toEqual(all);
+  });
+}
 
-test('reduced motion keeps pictures still', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/gallery');
-  await recordGestures(page);
-  await page.locator('#pictures').getByRole('button').first().click();
-  await page.waitForTimeout(500);
-  expect((await gestures(page)).flat()).toEqual([]);
-});
+for (const deck of ['trades', 'original']) {
+  test(`reduced motion keeps pictures still, ${deck}`, async ({ page }) => {
+    await useDeck(page, deck);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/gallery');
+    await recordGestures(page);
+    await page.locator('#pictures').getByRole('button').first().click();
+    await page.waitForTimeout(500);
+    expect((await gestures(page)).flat()).toEqual([]);
+  });
+}

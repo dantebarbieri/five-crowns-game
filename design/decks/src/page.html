@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-table="dark">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Four decks for Five Crowns</title>
+<style>
+:root{--table:#17382f;--text:#f3f1ea;--soft:#c3d0c9;--line:#ffffff2e;--edge:#ffffff70}
+[data-table=light]{--table:#e6e0d3;--text:#1f2421;--soft:#4c544f;--line:#0000002b;--edge:#00000038}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;background:var(--table);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+.bar{position:sticky;top:0;z-index:2;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:10px max(16px,calc(50vw - 600px));background:var(--table);border-bottom:1px solid var(--line)}
+nav{display:flex;gap:16px;overflow-x:auto;white-space:nowrap}nav a{color:inherit;padding:8px 0}
+.intro,section{max-width:1200px;margin:auto;padding:24px 16px}section{padding-bottom:56px}section+section{border-top:1px solid var(--line)}
+h1{margin:0;font-size:30px;line-height:1.2}h2{margin:0;font-size:28px}h3{margin:28px 0 12px;font-size:17px;display:flex;gap:16px;align-items:center;flex-wrap:wrap}p{margin:4px 0 14px;max-width:65ch;color:var(--soft)}
+.ui{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--edge);background:none;color:inherit;cursor:pointer;flex:none}.ui:hover{background:var(--line)}
+:focus-visible{outline:3px solid #ffb52e;outline-offset:3px}
+.card{all:unset;box-sizing:border-box;width:var(--w);aspect-ratio:5/7;border-radius:calc(var(--w)*.065);overflow:hidden;flex:none;cursor:pointer;box-shadow:0 0 0 1px var(--edge),0 2px 5px #0000004d;background:#222}
+.card:focus-visible{outline:3px solid #ffb52e;outline-offset:3px;position:relative;z-index:1}.card svg{display:block;width:100%;height:100%}
+.courts{display:grid;grid-template-columns:repeat(6,1fr);gap:14px;margin-top:16px}.courts .card{--w:100%!important;width:100%;border-radius:11px}
+@media(max-width:760px){.courts{grid-template-columns:repeat(3,1fr);gap:8px}.courts .card{border-radius:8px}}
+.scroll{overflow-x:auto;padding:3px}.row{display:flex;gap:7px;margin-bottom:7px}.wrap{flex-wrap:wrap}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));gap:24px}
+.hand{max-width:380px;overflow:hidden;padding:3px}.hand div{display:flex}.hand div+div{margin-top:-46px;position:relative}.hand .card:not(:last-child){margin-right:-50px}
+.suits{width:min(100%,380px);background:#fff;border-radius:8px}
+details{margin-top:24px}summary{cursor:pointer;padding:10px 0}table{border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:5px 20px 5px 0;vertical-align:top;font-weight:400}th{white-space:nowrap;color:var(--soft)}
+/*MOTION*/
+</style>
+</head>
+<body>
+<div class="bar"><nav aria-label="Decks"></nav><button class="ui" id="table">Light table</button></div>
+<div class="intro"><h1>Four decks for Five Crowns</h1><p>Point at or tap a picture to see it move. Every picture moves once and stops. If your device asks for reduced motion, nothing moves.</p></div>
+<main></main>
+<script type="module">/*SCRIPT*/</script>
+</body>
+</html>

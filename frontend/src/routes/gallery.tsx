@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
+import { DeckPicker } from '@/components/cards/deck-picker';
 import { HandView } from '@/components/cards/hand-view';
 import { FlipCard, PlayingCard } from '@/components/cards/playing-card';
 import { SuitIcon } from '@/components/cards/suits';
@@ -385,6 +386,8 @@ export default function GalleryRoute() {
         </div>
       </header>
 
+      <DeckPicker />
+
       <Section id="courts" title="Court cards, joker and back">
         <Felt>
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
@@ -437,7 +440,7 @@ export default function GalleryRoute() {
       <Section
         id="pictures"
         title="Moving pictures"
-        note="Tap a card. Each character has a gesture of their own, played once when the card is drawn, taken or discarded."
+        note="Tap a card. Its picture moves once, as it does when the card is drawn, taken or discarded."
       >
         <PictureDemo />
       </Section>

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { audit } from './audit';
-import { BOTS, hand, openSave, positionInRound, YOU } from './helpers';
+import { BOTS, DECKS, hand, openSave, positionInRound, useDeck, YOU } from './helpers';
 
 // The smallest phone, a usual one on its side, and one with a notch on its side and upright.
 // `scripts/sweep.mjs` measures every state at more sizes.
@@ -45,8 +45,9 @@ async function findings(page: Page) {
   return all;
 }
 
-for (const rules of ['standard', 'aunt_janet'] as const) {
-  test(`a last turn with seven players fits every phone, ${rules}`, async ({ page }) => {
+for (const [rules, deck] of [['standard', 'trades'], ...DECKS.map((deck) => ['aunt_janet', deck] as const)] as const) {
+  test(`a last turn with seven players fits every phone, ${rules}, ${deck}`, async ({ page }) => {
+    await useDeck(page, deck);
     await openSave(page, positionInRound(rules, crowd, 11, 0, 4));
     await page.getByRole('button', { name: /^Deck/ }).click();
     await expect(hand(page)).toHaveCount(14);
@@ -57,10 +58,15 @@ for (const rules of ['standard', 'aunt_janet'] as const) {
     await page.getByRole('button', { name: 'Scores' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     expect(await findings(page)).toEqual([]);
+    await page.getByRole('button', { name: 'Close' }).click();
+
+    await page.getByRole('button', { name: 'Options' }).click();
+    await expect(page.getByRole('radio', { name: 'Original' })).toBeVisible();
+    expect(await findings(page)).toEqual([]);
   });
 }
 
-for (const path of ['/', '/play', '/online', '/rules', '/simulator']) {
+for (const path of ['/', '/play', '/online', '/rules', '/simulator', '/gallery']) {
   test(`${path} fits every phone`, async ({ page }) => {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

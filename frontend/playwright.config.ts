@@ -1,5 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
+const web = `http://localhost:${process.env.WEB_PORT ?? 5183}`;
+const api = process.env.API_PORT ?? 3101;
+
 // Real browsers against the built app: `pnpm build && pnpm test:e2e`.
 export default defineConfig({
   testDir: 'e2e',
@@ -12,16 +15,16 @@ export default defineConfig({
   use: {
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
-    baseURL: 'http://localhost:5183',
+    baseURL: web,
     serviceWorkers: 'block',
   },
   webServer: [
-    { command: 'pnpm preview', url: 'http://localhost:5183', reuseExistingServer: true },
+    { command: 'pnpm preview', url: web, reuseExistingServer: true },
     {
       // Always a fresh one: its limits on new tables count across runs.
-      command: 'cargo run -p five-crowns-server --features fixed-deal -- --port 3101 --admin-addr ""',
+      command: `cargo run -p five-crowns-server --features fixed-deal -- --port ${api} --admin-addr ""`,
       cwd: '..',
-      url: 'http://127.0.0.1:3101/api/meta',
+      url: `http://127.0.0.1:${api}/api/meta`,
       timeout: 300_000,
       // Two people who follow the hints play this deal in 58 turns, or 48 under Aunt Janet's
       // Rules. Without it one game in a hundred takes 160.

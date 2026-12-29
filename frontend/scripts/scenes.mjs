@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { signIn } from '../e2e/accounts-stub.ts';
 import { BOTS, hand, openDeck, openSave, positionInRound, takeTurn, YOU } from '../e2e/helpers.ts';
 
+export const WEB = `http://localhost:${process.env.WEB_PORT ?? 5183}`;
+
 const janet = positionInRound('aunt_janet', [YOU, ...BOTS], 11, 7);
 const janetFour = positionInRound('aunt_janet', [YOU, ...BOTS.slice(0, 3)], 6, 5);
 const janetLast = positionInRound('aunt_janet', [YOU, ...BOTS], 11, 0, 4);
@@ -16,7 +18,7 @@ const draw = async (page) => {
 };
 /** Another person in the same browser. */
 const guest = async (page, code, how = 'Take a seat', name = 'Ben') => {
-  const context = await page.context().browser().newContext({ baseURL: 'http://localhost:5183' });
+  const context = await page.context().browser().newContext({ baseURL: WEB });
   const other = await context.newPage();
   await other.addInitScript(() => localStorage.setItem('five-crowns.settings', '{"speed":"instant"}'));
   await other.goto(`/rooms/${code}`);
@@ -25,8 +27,7 @@ const guest = async (page, code, how = 'Take a seat', name = 'Ben') => {
   await other.getByRole('button', { name: how }).waitFor({ state: 'detached' });
   return other;
 };
-const guest0 = async (page) =>
-  (await page.context().browser().newContext({ baseURL: 'http://localhost:5183' })).newPage();
+const guest0 = async (page) => (await page.context().browser().newContext({ baseURL: WEB })).newPage();
 const table = async (page, { rules = 'Standard', seats = 4 } = {}) => {
   await page.goto('/online');
   await page.getByLabel('Your name').fill('Ann');

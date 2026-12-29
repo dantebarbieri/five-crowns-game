@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { ArrowDownUp, Group, Sparkles, Ungroup } from 'lucide-react';
 import { HandView } from '@/components/cards/hand-view';
 import { CardChip, MeldCards } from '@/components/cards/table-view';
+import { SuitIcon } from '@/components/cards/suits';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -51,12 +52,16 @@ export function LayoutPreview({ layout, wildRank }: { layout: Layout; wildRank: 
   );
 }
 
-const shortCard = (card: CardCode) => {
+function ShortCard({ card }: { card: CardCode }) {
   const face = parseCard(card);
-  return face
-    ? `${rankLabel(face.rank)}${{ stars: '★', hearts: '♥', clubs: '♣', spades: '♠', diamonds: '♦' }[face.suit]}`
-    : 'Joker';
-};
+  if (!face) return 'Joker';
+  return (
+    <span className="inline-flex items-center gap-0.5">
+      {rankLabel(face.rank)}
+      <SuitIcon suit={face.suit} className="block! size-4" />
+    </span>
+  );
+}
 
 type Ask =
   | { kind: 'go_out'; best: BestTurn }
@@ -300,7 +305,7 @@ export function PlayerPanel({
               aria-label={discard && only ? `Discard the ${cardName(discard, wild)}` : 'Discard'}
               onClick={() => discard && act({ type: 'discard', card: discard }, discardKey!)}
             >
-              Discard {only && discard && shortCard(discard)}
+              Discard {only && discard && <ShortCard card={discard} />}
             </Button>
           )}
           {ready && plan && discard && (

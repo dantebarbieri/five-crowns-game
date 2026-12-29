@@ -1,10 +1,11 @@
 // Measures and photographs every scene at every size of phone and tablet:
 //   node scripts/sweep.mjs <out-dir> <webkit|chromium> [name-filter] [large]
+// Set DECK to look at another deck, such as DECK=nocturne.
 // Expects the same servers as shots.mjs. Findings go to <out-dir>/<engine>.json.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium, webkit } from '@playwright/test';
 import { audit } from '../e2e/audit.ts';
-import { enlarge, SCENES } from './scenes.mjs';
+import { enlarge, SCENES, WEB } from './scenes.mjs';
 
 const [out, engine, only = '', large] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
@@ -34,7 +35,7 @@ const report = [];
 const names = Object.keys(SCENES).filter((n) => !n.startsWith('large-text') && new RegExp(only).test(n));
 const one = async (name) => {
   const context = await browser.newContext({
-    baseURL: 'http://localhost:5183',
+    baseURL: WEB,
     viewport: { width: 390, height: 844 },
     deviceScaleFactor: 1,
     hasTouch: true,
@@ -42,6 +43,9 @@ const one = async (name) => {
     serviceWorkers: 'block',
     colorScheme: names.indexOf(name) % 2 ? 'dark' : 'light',
   });
+  if (process.env.DECK) {
+    await context.addInitScript((deck) => localStorage.setItem('five-crowns.deck', deck), process.env.DECK);
+  }
   const page = await context.newPage();
   page.on('pageerror', (e) => report.push({ name, size: '', kind: 'exception', what: e.message, detail: '' }));
   try {

@@ -4,8 +4,11 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 
+// Set both to run a second copy next to another one.
+const port = Number(process.env.WEB_PORT ?? 5183);
+const api = Number(process.env.API_PORT ?? 3101);
 // The online server: `cargo run -p five-crowns-server -- --port 3101`.
-const proxy = { '/api': { target: 'http://127.0.0.1:3101', ws: true, xfwd: true } };
+const proxy = { '/api': { target: `http://127.0.0.1:${api}`, ws: true, xfwd: true } };
 
 export default defineConfig({
   plugins: [
@@ -40,8 +43,8 @@ export default defineConfig({
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },
-  server: { port: 5183, strictPort: true, proxy },
-  preview: { port: 5183, strictPort: true, proxy },
+  server: { port, strictPort: true, proxy },
+  preview: { port, strictPort: true, proxy },
   build: { target: 'esnext' },
   test: {
     globals: true,

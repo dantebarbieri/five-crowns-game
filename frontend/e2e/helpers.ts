@@ -31,6 +31,14 @@ export async function deal(page: Page) {
   await page.waitForURL(/\/play\/.+/);
 }
 
+export const DECKS = ['trades', 'nocturne', 'lamplight', 'regalia', 'original'];
+
+/** Plays with this deck until the test chooses another. */
+export const useDeck = (page: Page, deck: string) =>
+  page.addInitScript((id) => {
+    if (!localStorage.getItem('five-crowns.deck')) localStorage.setItem('five-crowns.deck', id);
+  }, deck);
+
 export const hand = (page: Page) => page.getByRole('group', { name: 'Your hand' }).getByRole('button');
 
 /** Waits until everything that moves has come to rest, however long this machine takes. */

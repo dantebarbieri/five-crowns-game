@@ -1,0 +1,21 @@
+/* Each part moves once when the card gets the class "play", then rests. */
+.mv { animation-duration: 900ms; animation-delay: var(--d, 0ms); animation-timing-function: ease-in-out; animation-fill-mode: both }
+.play .wag { animation-name: wag } .play .nod { animation-name: nod } .play .rise { animation-name: rise }
+.play .drop { animation-name: drop; animation-timing-function: cubic-bezier(.3, 1.4, .5, 1) }
+.play .pop { animation-name: pop; animation-timing-function: cubic-bezier(.3, 1.5, .5, 1) }
+.play .blink { animation-name: blink } .play .spin { animation-name: spin } .play .flap { animation-name: flap }
+.play .hop { animation-name: hop } .play .glow { animation-name: glow } .play .slide { animation-name: slide }
+@keyframes wag { 20% { transform: rotate(-9deg) } 50% { transform: rotate(8deg) } 75% { transform: rotate(-4deg) } }
+@keyframes nod { 35% { transform: rotate(5deg) translateY(3px) } 70% { transform: rotate(-2deg) } }
+@keyframes rise { from { transform: translateY(50px); opacity: 0 } }
+@keyframes drop { from { transform: translateY(-70px); opacity: 0 } }
+@keyframes pop { from { transform: scale(0) } }
+@keyframes blink { 0%, 30%, 50%, 80%, to { transform: none } 40%, 65% { transform: scaleY(.08) } }
+@keyframes spin { to { transform: rotate(360deg) } }
+@keyframes flap { 20%, 60% { transform: scaleX(.6) } 40%, 80% { transform: scaleX(1.06) } }
+@keyframes hop { 30% { transform: translateY(-16px) } 55% { transform: none } 75% { transform: translateY(-6px) } }
+@keyframes glow { 0%, 40% { opacity: .15 } 55% { opacity: 1 } 65% { opacity: .4 } }
+@keyframes slide { from { transform: translateX(-60px); opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .play .mv { animation: none } }
+.play .nod[data-part=body] { animation-name: breathe }
+@keyframes breathe { 40% { transform: translateY(4px) } 75% { transform: translateY(1px) } }

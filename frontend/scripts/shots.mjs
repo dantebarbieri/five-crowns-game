@@ -3,7 +3,7 @@
 // server allows 30 new tables in ten minutes, so restart it between runs.
 import { mkdirSync } from 'node:fs';
 import { chromium, webkit } from '@playwright/test';
-import { SCENES } from './scenes.mjs';
+import { SCENES, WEB } from './scenes.mjs';
 
 const out = process.argv[2] ?? 'shots';
 const only = process.argv[3] ?? '';
@@ -39,7 +39,7 @@ for (const { name, engine, width, height, scale, touch, themes } of SCREENS) {
       const id = `${name}-${colorScheme}-${scene}`;
       if (!id.includes(only)) continue;
       const context = await browser.newContext({
-        baseURL: 'http://localhost:5183',
+        baseURL: WEB,
         viewport: { width, height },
         deviceScaleFactor: scale,
         hasTouch: touch,

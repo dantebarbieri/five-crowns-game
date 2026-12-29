@@ -44,7 +44,7 @@ for (const late of [false, true]) {
     await prepare(page, 'standard', [YOU, BOTS[0]]);
     await deal(page);
     const again = page.getByRole('button', { name: 'Play again' });
-    for (let i = 0; i < 5000 && !(await again.isVisible()); i += 1) {
+    while (!(await again.isVisible())) {
       const next = page.getByRole('button', { name: /^Deal round/ });
       if (await next.isVisible()) await next.click();
       else if (await hand(page).count()) await takeTurn(page);

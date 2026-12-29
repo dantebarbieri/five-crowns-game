@@ -7,12 +7,19 @@ export interface TestSeat {
   strategy: string | null;
 }
 
-/** Choose the lineup and speed before the app starts. */
+/** Choose the lineup and speed before the app starts, and the deal, so that no test depends on luck. */
 export async function prepare(page: Page, rules: string, seats: TestSeat[], settings: object = { speed: 'instant' }) {
   await page.addInitScript(
     ([setup, options]) => {
       localStorage.setItem('five-crowns.setup', setup);
       if (!localStorage.getItem('five-crowns.settings')) localStorage.setItem('five-crowns.settings', options);
+      // The app asks for exactly this when it picks a seed.
+      const random = crypto.getRandomValues.bind(crypto);
+      crypto.getRandomValues = <T extends ArrayBufferView>(array: T): T => {
+        if (!(array instanceof Uint32Array) || array.length !== 2) return random(array as never) as T;
+        array.set([0, 90]);
+        return array;
+      };
     },
     [JSON.stringify({ rules, seats }), JSON.stringify(settings)],
   );
@@ -25,6 +32,17 @@ export async function deal(page: Page) {
 }
 
 export const hand = (page: Page) => page.getByRole('group', { name: 'Your hand' }).getByRole('button');
+
+/** Waits until everything that moves has come to rest, however long this machine takes. */
+export async function settled(page: Page) {
+  await page.waitForFunction(() => {
+    const still = document.getAnimations().length === 0;
+    const w = window as unknown as { still?: number };
+    // Twice in a row, since one move can start the next.
+    w.still = still ? (w.still ?? 0) + 1 : 0;
+    return w.still > 2;
+  });
+}
 
 /** Says how far a long game has come, so a slow run can be told from a stuck one. */
 export function tracker(label: string) {
@@ -53,20 +71,23 @@ export function tracker(label: string) {
   };
 }
 
+/** The deck, while it can be drawn from. A deck that was just used stays focusable, so `:enabled` is not enough. */
+export const openDeck = (page: Page) => page.getByRole('button', { name: /^Deck/, disabled: false });
+
 /** Take one full turn the way the hints suggest. */
 export async function takeTurn(page: Page) {
   await page.getByRole('button', { name: /^Deck/ }).click();
   // Online, the card arrives a moment later.
-  await page
-    .getByRole('button', { name: /^(Discard$|Discard the|Lay down$|Go out$)/ })
-    .first()
-    .waitFor();
+  const finish = page.getByRole('button', { name: /^(Discard$|Discard the|Lay down$|Go out$)/ }).first();
+  await finish.waitFor();
   await page.getByRole('button', { name: 'Suggest melds' }).click();
   const goOut = page.getByRole('button', { name: 'Go out', exact: true });
   const layDown = page.getByRole('button', { name: 'Lay down', exact: true });
   if (await goOut.isVisible()) await goOut.click();
   else if (await layDown.isVisible()) await layDown.click();
   else await page.getByRole('button', { name: /^Discard the/ }).click();
+  // Online, the turn is over once the server says so.
+  await finish.waitFor({ state: 'hidden' });
 }
 
 export const BOTS = ['Mia', 'Leo', 'Zoe', 'Max', 'Eva', 'Sam'].map((name, i) => ({

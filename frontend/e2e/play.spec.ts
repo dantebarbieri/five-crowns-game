@@ -1,8 +1,21 @@
 import { expect, test } from '@playwright/test';
-import { BOTS, deal, hand, openSave, positionInRound, prepare, takeTurn, tracker, YOU } from './helpers';
+import {
+  BOTS,
+  deal,
+  hand,
+  openDeck,
+  openSave,
+  positionInRound,
+  prepare,
+  settled,
+  takeTurn,
+  tracker,
+  YOU,
+} from './helpers';
 
-test('a whole game against bots, then its replay', async ({ page }) => {
-  test.setTimeout(120_000);
+test('a whole game against bots, then its replay', async ({ page, browserName }) => {
+  // 106 s on the CI runner in WebKit, at a steady 3 to 4 s a turn.
+  test.setTimeout(browserName === 'webkit' ? 300_000 : 120_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await prepare(page, 'standard', [YOU, BOTS[0], BOTS[2]]);
   await deal(page);
@@ -10,9 +23,9 @@ test('a whole game against bots, then its replay', async ({ page }) => {
   const again = page.getByRole('button', { name: 'Play again' });
   const next = page.getByRole('button', { name: /^Deal round/ });
   const deck = page.getByRole('button', { name: /^Deck/ });
-  for (let i = 0; i < 400 && !(await again.isVisible()); i += 1) {
+  while (!(await again.isVisible())) {
     if (await next.isVisible()) await next.click();
-    else if (await deck.and(page.locator(':enabled')).count()) {
+    else if (await openDeck(page).count()) {
       await takeTurn(page);
       await progress.turn(page);
     } else await page.waitForTimeout(10);
@@ -36,7 +49,7 @@ test('a few turns with every animation on', async ({ page }) => {
   await openSave(page, positionInRound('aunt_janet', [YOU, BOTS[0], BOTS[2]], 9));
   const problems: string[] = [];
   page.on('pageerror', (e) => problems.push(e.message));
-  const deck = page.getByRole('button', { name: /^Deck/ }).and(page.locator(':enabled'));
+  const deck = openDeck(page);
   for (let i = 0; i < 2; i += 1) {
     await deck.click({ timeout: 20_000 });
     await expect(hand(page)).toHaveCount(12);
@@ -45,6 +58,7 @@ test('a few turns with every animation on', async ({ page }) => {
     await card.click({ position: { x: 12, y: 30 } });
     const discard = page.getByRole('button', { name: /^Discard the/ });
     // A bot may have gone out, which makes this the last turn.
+    await expect(discard.or(page.getByRole('button', { name: 'Lay down', exact: true }))).toBeVisible();
     if (!(await discard.isVisible())) break;
     await discard.click();
     await expect(hand(page)).toHaveCount(11);
@@ -56,7 +70,7 @@ test('dragging rearranges the hand without selecting', async ({ page }) => {
   await openSave(page, positionInRound('standard', [YOU, BOTS[1]], 4));
   await expect(hand(page).first()).toBeVisible();
   const names = () => hand(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-key')));
-  await page.waitForTimeout(700);
+  await settled(page);
   const before = await names();
   const from = (await hand(page).first().boundingBox())!;
   const to = (await hand(page)
@@ -66,7 +80,7 @@ test('dragging rearranges the hand without selecting', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.move(to.x + to.width - 8, to.y + 30, { steps: 8 });
   await page.mouse.up();
-  expect(await names()).toEqual([...before.slice(1), before[0]]);
+  await expect.poll(names).toEqual([...before.slice(1), before[0]]);
   await expect(hand(page).and(page.locator('[aria-pressed=true]'))).toHaveCount(0);
   await hand(page)
     .first()
@@ -80,7 +94,7 @@ test('touch pointers drag a card', async ({ page, browserName, hasTouch }) => {
   const card = hand(page).first();
   await expect(card).toBeVisible();
   await expect(card).toHaveCSS('touch-action', 'none');
-  await page.waitForTimeout(700);
+  await settled(page);
   const names = () => hand(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-key')));
   const before = await names();
   const last = (await hand(page)
@@ -122,7 +136,7 @@ test('hot seat hides hands until the next person is ready', async ({ page }) => 
   await deal(page);
   for (let i = 0; i < 2; i += 1) {
     await expect(page.getByRole('heading', { name: /^Pass the device to/ })).toBeVisible();
-    expect(await page.locator('.hand-card').count()).toBe(0);
+    await expect(page.locator('.hand-card')).toHaveCount(0);
     await page.getByRole('button', { name: /Show my cards$/ }).click();
     await expect(hand(page)).toHaveCount(3);
     await takeTurn(page);
@@ -169,7 +183,7 @@ test('a game survives a reload', async ({ page }) => {
   const before = await names();
   await page.reload();
   await expect(hand(page)).toHaveCount(4);
-  expect(await names()).toEqual(before);
+  await expect.poll(names).toEqual(before);
 });
 
 test('a save from another engine revision asks first', async ({ page }) => {

@@ -4,7 +4,7 @@
 import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium, webkit } from '@playwright/test';
 import { signIn } from '../e2e/accounts-stub.ts';
-import { BOTS, hand, openSave, positionInRound, takeTurn, YOU } from '../e2e/helpers.ts';
+import { BOTS, hand, openDeck, openSave, positionInRound, takeTurn, YOU } from '../e2e/helpers.ts';
 
 const out = process.argv[2] ?? 'shots';
 const only = process.argv[3] ?? '';
@@ -55,7 +55,7 @@ const playUntil = async (pages, goal) => {
       if (await ready.isVisible()) {
         await ready.click();
         await ready.waitFor({ state: 'hidden' });
-      } else if (await p.getByRole('button', { name: /^Deck/ }).and(p.locator(':enabled')).count()) {
+      } else if (await openDeck(p).count()) {
         await takeTurn(p);
         await p.waitForTimeout(60);
       }
@@ -93,7 +93,7 @@ const SCENES = {
     const other = await guest(page, await table(page, { seats: 2 }));
     await page.getByRole('button', { name: 'Deal the first round' }).click();
     await hand(page).first().waitFor();
-    const deck = page.getByRole('button', { name: /^Deck/ }).and(page.locator(':enabled'));
+    const deck = openDeck(page);
     if (await deck.count()) await takeTurn(page);
     await other.context().close();
     await page.getByText(/lost their connection/).waitFor();
@@ -210,6 +210,11 @@ const SCENES = {
     await page.goto('/play');
     await page.getByText('What the levels mean').click();
   },
+  'setup-purist': async (page) => {
+    await page.goto('/play');
+    await page.getByText("Aunt Janet's Rules", { exact: true }).click();
+    await page.getByRole('combobox', { name: 'Who plays seat 2' }).selectOption('Purist');
+  },
   replays: async (page) => page.goto('/replay'),
   'no-page': async (page) => page.goto('/nowhere'),
   'no-game': async (page) => page.goto('/play/nothing-here'),
@@ -241,6 +246,7 @@ const FULL_PAGE = [
   'replay-one',
   'gallery',
   'levels',
+  'setup-purist',
   'large-text-game',
   'large-text-setup',
 ];

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { BOTS, hand, openSave, positionInRound, YOU } from './helpers';
+import { BOTS, hand, openSave, positionInRound, settled, YOU } from './helpers';
 
 /** Milliseconds between frames while the page is asked to repaint all of itself. */
 const FRAMES = async (css: string) => {
@@ -8,7 +8,7 @@ const FRAMES = async (css: string) => {
   document.head.append(style);
   const times: number[] = [];
   let last = performance.now();
-  for (let i = 0; i < 24; i += 1) {
+  for (let i = 0; i < 9; i += 1) {
     // A change of color that nobody can see still repaints everything.
     document.body.style.opacity = i % 2 ? '1' : '0.999';
     await new Promise(requestAnimationFrame);
@@ -18,14 +18,14 @@ const FRAMES = async (css: string) => {
   }
   document.body.style.opacity = '';
   style.remove();
-  return Math.round(times.sort((a, b) => a - b)[12]);
+  return Math.round(times.sort((a, b) => a - b)[4]);
 };
 
 test('a table at rest does no work, and a move does little', async ({ page }, info) => {
   await page.addInitScript(() => localStorage.setItem('five-crowns.settings', '{"speed":"instant"}'));
   await openSave(page, positionInRound('aunt_janet', [YOU, ...BOTS], 11));
   await expect(hand(page)).toHaveCount(13);
-  await page.waitForTimeout(1500);
+  await settled(page);
   const rest = await page.evaluate(async () => {
     let changes = 0;
     const watch = new MutationObserver((list) => (changes += list.length));
@@ -36,16 +36,10 @@ test('a table at rest does no work, and a move does little', async ({ page }, in
   });
   expect(rest).toEqual({ changes: 0, animations: 0 });
 
-  // Which effects a full repaint is spent on. Reported, not judged: machines differ.
-  const frames: Record<string, number> = {};
-  for (const [name, css] of [
-    ['as it is', ''],
-    ['no shadows', '* { box-shadow: none !important }'],
-    ['with a filter on every card', '.playing-card { filter: brightness(1) }'],
-    ['no card art', '.playing-card svg { display: none !important }'],
-  ]) {
-    frames[name] = await page.evaluate(FRAMES, css);
-  }
+  // Reported, not judged: machines differ. Blurred shadows once made the first 635 ms in
+  // WebKit on the CI runner, against 189 ms for the second.
+  const repaint = await page.evaluate(FRAMES, '');
+  const bare = await page.evaluate(FRAMES, '* { box-shadow: none !important }');
   const move = await page.getByRole('button', { name: /^Deck/ }).evaluate((deck: HTMLElement) => {
     const start = performance.now();
     deck.click();
@@ -53,6 +47,8 @@ test('a table at rest does no work, and a move does little', async ({ page }, in
     return Math.round(performance.now() - start);
   });
   await expect(hand(page)).toHaveCount(14);
-  console.log(`[${info.project.name}] frame ms ${JSON.stringify(frames)}, a draw blocks the page for ${move} ms`);
+  console.log(
+    `[${info.project.name}] a full repaint takes ${repaint} ms, ${bare} ms without shadows, and a draw blocks the page for ${move} ms`,
+  );
   expect(move).toBeLessThan(200);
 });

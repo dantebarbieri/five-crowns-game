@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
-import { hand, takeTurn, tracker } from './helpers';
+import { hand, openDeck, settled, takeTurn, tracker } from './helpers';
 
 /** A person with their own browser. */
 async function person(browser: Browser, name: string, reducedMotion: 'reduce' | 'no-preference' = 'reduce') {
@@ -13,8 +13,12 @@ async function person(browser: Browser, name: string, reducedMotion: 'reduce' | 
   const page = await context.newPage();
   const urls: string[] = [];
   page.on('request', (r) => urls.push(r.url()));
-  page.on('websocket', (ws) => urls.push(ws.url()));
-  return { page, context, urls };
+  const sent: string[] = [];
+  page.on('websocket', (ws) => {
+    urls.push(ws.url());
+    ws.on('framesent', (frame) => sent.push(String(frame.payload)));
+  });
+  return { page, context, urls, sent };
 }
 
 async function openTable(page: Page, rules: string, seats: number) {
@@ -33,14 +37,22 @@ async function sit(page: Page, code: string) {
 }
 
 const start = (page: Page) => page.getByRole('button', { name: 'Deal the first round' }).click();
-const myTurn = (page: Page) => page.getByRole('button', { name: /^Deck/ }).and(page.locator(':enabled')).count();
+const myTurn = (page: Page) => openDeck(page).count();
 const ready = (page: Page) => page.getByRole('button', { name: /^Ready for round/ });
+/** The round on screen, or 0 between rounds. */
+const roundOf = async (page: Page) => {
+  if (!(await hand(page).count())) return 0;
+  return Number(/\d+/.exec((await page.getByText(/^Round \d+\//).textContent()) ?? '')?.[0] ?? 0);
+};
 const cardKeys = (page: Page) =>
   hand(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-key')!.split('#')[0]).sort());
 
 for (const rules of ['Standard', "Aunt Janet's Rules"]) {
   test(`two people play a whole ${rules} game, and one drops out and returns`, async ({ browser }) => {
-    test.setTimeout(240_000);
+    // WebKit on the CI runner has no GPU and takes 2.9 to 3.6 s a turn, steadily, against
+    // 0.3 to 0.8 s in Chromium. The fixed deal needs up to 58 turns: about three and a half
+    // minutes there, plus the drop, the replay and a runner having a bad day.
+    test.setTimeout(browser.browserType().name() === 'webkit' ? 600_000 : 240_000);
     const ann = await person(browser, 'Ann');
     const ben = await person(browser, 'Ben');
     const code = await openTable(ann.page, rules, 2);
@@ -52,7 +64,7 @@ for (const rules of ['Standard', "Aunt Janet's Rules"]) {
     const over = ann.page.getByRole('heading', { name: /wins?$|share the win/ });
     const progress = tracker(`two people, ${rules}`);
     let dropped = false;
-    for (let i = 0; i < 3000 && !(await over.isVisible()); i += 1) {
+    while (!(await over.isVisible())) {
       let moved = false;
       for (const { page } of [ann, ben]) {
         if (await ready(page).isVisible()) {
@@ -66,17 +78,24 @@ for (const rules of ['Standard', "Aunt Janet's Rules"]) {
           moved = true;
         }
       }
-      const third = ben.page.getByText('Round 3/11', { exact: true });
-      if (!dropped && (await third.isVisible()) && (await myTurn(ann.page))) {
+      // Ben leaves on Ann's turn, from round 3 on, while he still holds his cards: a hand
+      // that is laid down is not in front of him any more.
+      const round = await roundOf(ben.page);
+      if (
+        !dropped &&
+        round >= 3 &&
+        (await myTurn(ann.page)) &&
+        !(await ann.page.getByText(/^Your last turn/).isVisible())
+      ) {
         dropped = true;
-        await expect(hand(ben.page)).toHaveCount(5);
+        await expect(hand(ben.page)).toHaveCount(round + 2);
         const before = await cardKeys(ben.page);
         await ben.page.close();
         await expect(ann.page.getByText('Offline')).toBeVisible();
         ben.page = await ben.context.newPage();
         await ben.page.goto('/online');
         await ben.page.getByRole('link', { name: `Return to table ${code}` }).click();
-        await expect(hand(ben.page)).toHaveCount(5);
+        await expect(hand(ben.page)).toHaveCount(round + 2);
         expect(await cardKeys(ben.page)).toEqual(before);
         await expect(ann.page.getByText('Offline')).toHaveCount(0);
       }
@@ -108,13 +127,14 @@ test('an arrangement made out of turn survives a reload', async ({ browser }) =>
   await start(ann.page);
   await expect(hand(ann.page)).toHaveCount(3);
   await expect(hand(ben.page)).toHaveCount(3);
-  const waiting = (await myTurn(ann.page)) ? ben.page : ann.page;
-  await waiting.waitForTimeout(500);
+  await expect.poll(async () => (await myTurn(ann.page)) + (await myTurn(ben.page))).toBe(1);
+  const { page: waiting, sent } = (await myTurn(ann.page)) ? ben : ann;
+  await settled(waiting);
   for (const card of await hand(waiting).all()) await card.click({ position: { x: 12, y: 30 } });
   await waiting.getByRole('button', { name: 'Group', exact: true }).click();
   const grouped = waiting.getByRole('button', { name: /, in / });
   await expect(grouped).toHaveCount(3);
-  await waiting.waitForTimeout(600);
+  await expect.poll(() => sent.some((message) => message.includes('"Arrange"'))).toBe(true);
   await waiting.reload();
   await expect(hand(waiting)).toHaveCount(3);
   await expect(grouped).toHaveCount(3);
@@ -178,7 +198,7 @@ test('the table can be sent again while cards are moving', async ({ browser }) =
   await expect(hand(ann.page).first()).toBeVisible();
 
   // The same in the middle of dragging a card.
-  await ann.page.waitForTimeout(700);
+  await settled(ann.page);
   const cards = await hand(ann.page).count();
   const from = (await hand(ann.page).first().boundingBox())!;
   const to = (await hand(ann.page).last().boundingBox())!;

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { settled } from './helpers';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/rules');
@@ -36,7 +37,7 @@ test('the last turn warns about a worse arrangement', async ({ page }) => {
   await lesson.getByRole('button', { name: /^Deck/ }).click();
   const cards = lesson.getByRole('group', { name: 'Your hand' }).getByRole('button');
   await expect(cards).toHaveCount(7);
-  await page.waitForTimeout(700);
+  await settled(page);
   await cards.last().click({ position: { x: 30, y: 30 } });
   await lesson.getByRole('button', { name: 'Lay down' }).click();
   await expect(page.getByRole('heading', { name: /^You can do better than/ })).toBeVisible();

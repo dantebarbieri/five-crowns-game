@@ -732,11 +732,23 @@ async fn queue_room_opens_with_accounts_once_everyone_joins() {
     );
 
     let bob_token = env.fake.issuer.issue(&bob);
-    let mut b = join_queue_seat(&http, addr, &code, &bob_token).await;
+    // The page finds a matched seat through "your tables", without joining.
+    let tables: Value = http
+        .get(format!("http://{addr}/api/me/rooms"))
+        .bearer_auth(&bob_token)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let session = tables[0]["session_token"].as_str().unwrap();
+    let mut b = Client::connect_as(addr, &code, session, &bob_token).await;
     a.wait_for("GameState").await;
     b.wait_for("GameState").await;
 
     let room = state.lobby.get_room(&code).unwrap();
+    assert_eq!(room.lock().await.players[1].name, "Bob");
     let local_ref: Uuid = {
         let g = room.lock().await;
         assert_eq!(g.ledger, Some(LedgerMode::Casual));

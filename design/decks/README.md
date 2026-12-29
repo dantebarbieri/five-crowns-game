@@ -1,7 +1,8 @@
 # Deck designs
 
-Four complete decks to choose from. None is in the game yet. Open `index.html`
-to see every card and its motion.
+How the four newer decks were designed. The game has its own copy in
+`frontend/src/decks`, and changes belong there. Open `index.html` to see every card
+and its motion as designed.
 
 | Deck | Idea |
 |---|---|

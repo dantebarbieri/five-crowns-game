@@ -143,6 +143,10 @@
   height: 100%;
 }
 
+.playing-card > svg:first-child {
+  border-radius: inherit;
+}
+
 .playing-card[data-state~="selected"] {
   box-shadow: 0 0 0 3px #f0bd4e, 0 5px 0 2px rgb(0 0 0 / 0.25);
 }
@@ -195,131 +199,6 @@
 .hand-card[data-dragging="true"] {
   transition: none;
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .hand-card,
-  .flip-inner {
-    transition: none;
-  }
-}
-
-/*
- * Pictures move once when a card arrives, then rest. Every court card has its own
- * gesture; art.tsx defines the parts. Origins are in card units (100 by 140).
- */
-@media (prefers-reduced-motion: no-preference) {
-  .playing-card {
-    --king-mark: 69px 28.5px;
-    --queen-mark: 31.5px 45px;
-    --jack-mark: 50px 63.5px;
-  }
-
-  .part-head { transform-origin: 50px 52px; }
-  .part-crown { transform-origin: 50px 28px; }
-  .part-cap { transform-origin: 40px 30px; }
-  .part-eyes { transform-origin: 50px 37px; }
-  .part-eye { transform-origin: 53.4px 37px; }
-  .part-prop { transform-origin: 68px 63px; }
-  .part-prop-left { transform-origin: 33px 63px; }
-  .part-feather { transform-origin: 60.5px 26px; }
-  .part-badge { transform-origin: 50px 63.5px; }
-  .part-figure { transform-origin: 50px 74px; }
-  .figure-king .part-mark { transform-origin: var(--king-mark); }
-  .figure-queen .part-mark { transform-origin: var(--queen-mark); }
-  .figure-jack .part-mark { transform-origin: var(--jack-mark); }
-  .part-wink { transform-origin: 56px 83.7px; }
-  .part-grin { transform-origin: 50px 92px; }
-
-  [data-play] :is(.part-head, .part-crown, .part-cap, .part-eyes, .part-eye, .part-prop, .part-feather, .part-badge, .part-figure, .part-mark, .part-wink, .part-grin) {
-    animation-duration: var(--play-ms);
-    animation-timing-function: ease-in-out;
-  }
-
-  /* Kings */
-  [data-play][data-card="K*"] .part-prop { animation-name: part-raise; }
-  [data-play][data-card="K*"] .part-mark { animation-name: part-spin; }
-  [data-play][data-card="KH"] .part-head { animation-name: part-tilt; }
-  [data-play][data-card="KH"] .part-eye { animation-name: part-shut; }
-  [data-play][data-card="KH"] .part-mark { animation-name: part-beat; }
-  [data-play][data-card="KC"] .part-prop { animation-name: part-stamp; }
-  [data-play][data-card="KC"] .part-crown { animation-name: part-jolt; }
-  [data-play][data-card="KS"] .part-head { animation-name: part-refuse; }
-  [data-play][data-card="KD"] .part-crown { animation-name: part-toss; }
-  [data-play][data-card="KD"] .part-eyes { animation-name: part-look-up; }
-
-  /* Queens */
-  [data-play][data-card="Q*"] .part-prop { animation-name: part-wave; }
-  [data-play][data-card="Q*"] .part-mark { animation-name: part-spin; }
-  [data-play][data-card="QH"] .part-prop { animation-name: part-sniff; }
-  [data-play][data-card="QH"] .part-eyes { animation-name: part-shut; }
-  [data-play][data-card="QH"] .part-head { animation-name: part-lean; }
-  [data-play][data-card="QC"] .part-head { animation-name: part-bounce; }
-  [data-play][data-card="QS"] .part-head { animation-name: part-disdain; }
-  [data-play][data-card="QS"] .part-eyes { animation-name: part-look-away; }
-  [data-play][data-card="QD"] .part-prop { animation-name: part-fan; }
-  [data-play][data-card="QD"] .part-eye { animation-name: part-shut; }
-
-  /* Jacks */
-  [data-play][data-card="J*"] .part-feather { animation-name: part-sway; }
-  [data-play][data-card="J*"] .part-mark { animation-name: part-spin; }
-  [data-play][data-card="J*"] .part-eyes { animation-name: part-look-up; }
-  [data-play][data-card="JH"] .part-cap { animation-name: part-tip; }
-  [data-play][data-card="JH"] .part-mark { animation-name: part-beat; }
-  [data-play][data-card="JC"] .part-badge { animation-name: part-juggle; }
-  [data-play][data-card="JC"] .part-eyes { animation-name: part-look-up; }
-  [data-play][data-card="JS"] .part-eyes { animation-name: part-peek; }
-  [data-play][data-card="JS"] .part-cap { animation-name: part-duck; }
-  [data-play][data-card="JD"] .part-figure { animation-name: part-bow; }
-  [data-play][data-card="JD"] .part-feather { animation-name: part-sway; }
-
-  /* Joker */
-  [data-play] .part-bell {
-    animation: part-hop calc(var(--play-ms) * 0.6) ease-out calc(var(--bell) * var(--play-ms) * 0.1);
-  }
-  [data-play] .part-wink { animation-name: part-shut; }
-  [data-play] .part-grin { animation-name: part-grin; }
-
-  /* A rank turning wild */
-  [data-play="wild"] :is(.part-head, .part-crown, .part-cap, .part-eyes, .part-eye, .part-prop, .part-feather, .part-badge, .part-figure, .part-mark) {
-    animation-delay: calc(var(--play-ms) * 0.4);
-  }
-  [data-play="wild"] .part-ribbon {
-    transform-origin: 14px 71px;
-    animation: part-unfurl var(--play-ms) cubic-bezier(0.2, 0.9, 0.3, 1.2);
-  }
-  [data-play="wild"] .part-wild-crown {
-    transform-origin: 14px 61px;
-    animation: part-pop var(--play-ms) cubic-bezier(0.2, 0.9, 0.3, 1.3);
-  }
-}
-
-@keyframes part-raise { 45% { transform: translateY(-5px) rotate(7deg); } }
-@keyframes part-spin { to { transform: rotate(360deg); } }
-@keyframes part-beat { 20%, 60% { transform: scale(1.45); } 40%, 80% { transform: scale(1); } }
-@keyframes part-tilt { 30%, 70% { transform: rotate(8deg); } }
-@keyframes part-shut { 25%, 70% { transform: scaleY(0.12); } }
-@keyframes part-stamp { 20%, 60% { transform: translateY(-7px); } 38%, 78% { transform: translateY(2px); } }
-@keyframes part-jolt { 38%, 78% { transform: translateY(-2.5px); } 48%, 90% { transform: none; } }
-@keyframes part-refuse { 20%, 60% { transform: rotate(-7deg); } 40%, 80% { transform: rotate(7deg); } }
-@keyframes part-toss { 45% { transform: translateY(-9px) rotate(14deg); } 80% { transform: translateY(1px); } }
-@keyframes part-look-up { 20%, 75% { transform: translateY(-1.6px); } }
-@keyframes part-wave { 30% { transform: rotate(-12deg); } 70% { transform: rotate(10deg); } }
-@keyframes part-sniff { 35%, 70% { transform: translate(8px, -3px) rotate(8deg); } }
-@keyframes part-lean { 35%, 70% { transform: rotate(-6deg); } }
-@keyframes part-bounce { 20%, 60% { transform: translateY(-3.5px) scaleY(1.03); } 40%, 80% { transform: translateY(1px) scaleY(0.97); } }
-@keyframes part-disdain { 25%, 75% { transform: rotate(9deg) translateX(2px); } }
-@keyframes part-look-away { 25%, 75% { transform: translateX(2.2px); } }
-@keyframes part-fan { 15%, 45%, 75% { transform: rotate(-9deg); } 30%, 60%, 90% { transform: rotate(9deg); } }
-@keyframes part-sway { 30% { transform: rotate(-16deg); } 65% { transform: rotate(9deg); } }
-@keyframes part-tip { 35%, 60% { transform: translateY(-5px) rotate(-17deg); } }
-@keyframes part-juggle { 25% { transform: translate(-7px, -9px); } 50% { transform: none; } 75% { transform: translate(7px, -9px); } }
-@keyframes part-peek { 20%, 40% { transform: translateX(-2.2px); } 60%, 80% { transform: translateX(2.2px); } }
-@keyframes part-duck { 20%, 80% { transform: translateY(2.5px); } }
-@keyframes part-bow { 40%, 60% { transform: translateY(4px) rotate(11deg); } }
-@keyframes part-grin { 40% { transform: scale(1.25); } }
-@keyframes part-hop { 40% { transform: translateY(-4px); } 75% { transform: translateY(1px); } }
-@keyframes part-unfurl { from { transform: scaleY(0); } }
-@keyframes part-pop { from { transform: scale(0); } }
 
 @media (prefers-reduced-motion: reduce) {
   .hand-card,

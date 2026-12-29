@@ -1,14 +1,14 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { Suit } from '@/types';
 import { SUITS } from '@/lib/cards';
-import { PALETTES, SUIT_PATHS, SuitMark, type Palette } from './suits';
+import { PALETTES, SUIT_PATHS, SuitMark, type Palette } from './original-suits';
 
 const GOLD = '#e8b13d';
 const GOLD_DARK = '#9a6a10';
 const INK = '#23262e';
 
 /*
- * Moving parts carry a `part-*` class. `index.css` plays them once when the card
+ * Moving parts carry a `part-*` class. `original.css` plays them once when the card
  * gets a `data-play` value, with a gesture of its own for every court card. Wrap a
  * part in its own group: a CSS transform replaces a `transform` attribute on the
  * same element.

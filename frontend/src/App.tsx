@@ -6,6 +6,7 @@ import { MatchBar } from '@/components/online/match';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { PwaUpdatePrompt } from '@/components/pwa-update-prompt';
 import { SiteFooter, SiteHeader } from '@/components/site-header';
+import { loadSavedDeck } from '@/decks';
 import { OnlineProvider, useAccount } from '@/lib/accounts';
 import { errorText, loadEngine } from '@/lib/engine';
 import { keepFocus } from '@/lib/keep-focus';
@@ -120,7 +121,7 @@ export function App() {
   useEffect(keepFocus, []);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
-    loadEngine().then(
+    Promise.all([loadEngine(), loadSavedDeck()]).then(
       () => setReady(true),
       (error) => setProblem(errorText(error)),
     );
@@ -128,7 +129,7 @@ export function App() {
   if (problem) {
     return (
       <main className="gutter mx-auto max-w-lg py-6" role="alert">
-        <h1 className="font-display text-3xl font-bold">The game engine did not load</h1>
+        <h1 className="font-display text-3xl font-bold">The game did not load</h1>
         <p className="mt-2">Reload the page to try again. {problem}</p>
       </main>
     );

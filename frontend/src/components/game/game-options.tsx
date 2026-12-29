@@ -1,3 +1,4 @@
+import { DeckPicker } from '@/components/cards/deck-picker';
 import { Choice } from '@/components/ui/field';
 import type { Settings, Speed } from '@/lib/settings';
 
@@ -43,6 +44,7 @@ export function GameOptions({
           </span>
         </span>
       </label>
+      <DeckPicker />
     </div>
   );
 }

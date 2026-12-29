@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { HandView } from '@/components/cards/hand-view';
 import { PlayingCard } from '@/components/cards/playing-card';
+import { chooseDeck } from '@/decks';
 import { cardCode, cardName, SUITS } from '@/lib/cards';
 import { handFromCards } from '@/lib/hand';
 
@@ -26,9 +27,11 @@ test('every face renders with its name', () => {
   }
 });
 
-test('wild cards say so in words, not only color', () => {
+test('wild cards say so in words, not only color', async () => {
+  await chooseDeck('original');
   render(<PlayingCard card="7H" wildRank={7} width={90} />);
   expect(screen.getByRole('img', { name: '7 of hearts, wild' })).toHaveTextContent('WILD');
+  await act(() => chooseDeck('trades'));
 });
 
 test('a face-down card does not reveal anything', () => {

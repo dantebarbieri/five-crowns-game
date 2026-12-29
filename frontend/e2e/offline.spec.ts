@@ -13,4 +13,12 @@ test('the app opens and simulates without a network', async ({ page, context, br
   await page.getByLabel(/^Games/).fill('5');
   await page.getByRole('button', { name: 'Run' }).click();
   await expect(page.getByText(/^10 of 10 games/)).toBeVisible({ timeout: 15_000 });
+
+  // Every deck is there too, though only one had been used.
+  await page.goto('/gallery');
+  for (const name of ['Nocturne', 'Lamplight', 'Regalia', 'Original', 'Five Trades']) {
+    const before = await page.locator('#courts svg').first().innerHTML();
+    await page.getByRole('radio', { name }).check();
+    await expect.poll(() => page.locator('#courts svg').first().innerHTML()).not.toBe(before);
+  }
 });

@@ -1,5 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
+import { useDeck } from '@/decks';
 import type { CardCode, GameView, LaidHand } from '@/types';
 import { cardName, meldName, parseCard, rankLabel, rankName } from '@/lib/cards';
 import {
@@ -17,11 +18,15 @@ import { useSoftDisabled } from '@/lib/keep-focus';
 import { useTableSize, type TableSize } from '@/lib/table-size';
 import { cn } from '@/lib/utils';
 import { PlayingCard } from './playing-card';
-import { PALETTES, SuitIcon } from './suits';
+import { SuitIcon } from './suits';
 
 export function WildBadge({ wildRank }: { wildRank: number }) {
+  const { joker } = useDeck();
   return (
-    <p className="font-display rounded-md bg-[#ffe9ad] px-2 py-0.5 text-base leading-6 font-bold whitespace-nowrap text-[#4a2d00]">
+    <p
+      className="font-display rounded-md px-2 py-0.5 text-base leading-6 font-bold whitespace-nowrap"
+      style={{ background: joker.paper, color: joker.ink }}
+    >
       {rankName(wildRank)[0].toUpperCase() + rankName(wildRank).slice(1)}s{' '}
       <span className="max-[419px]:sr-only">are </span>wild
     </p>
@@ -32,22 +37,25 @@ export function WildBadge({ wildRank }: { wildRank: number }) {
 export function CardChip({ card, wildRank }: { card: CardCode; wildRank?: number }) {
   const face = parseCard(card);
   const wild = !face || face.rank === wildRank;
+  const deck = useDeck();
+  const { paper, ink } = face ? deck.colors(face.suit, wild) : deck.joker;
   return (
     <span
       role="img"
       aria-label={cardName(card, wildRank)}
-      className={cn(
-        'font-display inline-flex h-5 items-center gap-0.5 rounded px-1 align-middle text-base leading-none font-bold',
-        wild ? 'bg-[#ffe9ad]' : 'bg-[#fffdf6]',
-      )}
-      // The gold of the stars is too pale for text this small.
-      style={{ color: face ? PALETTES[face.suit][face.suit === 'stars' ? 'dark' : 'main'] : '#4a2d00' }}
+      className="font-display inline-flex h-5 items-center gap-0.5 rounded px-1 align-middle text-base leading-none font-bold"
+      style={{ background: paper, color: ink }}
     >
       {face ? rankLabel(face.rank) : 'Joker'}
       {face && (
         <span aria-hidden>
           <SuitIcon suit={face.suit} className="size-3" />
         </span>
+      )}
+      {face && wild && (
+        <svg viewBox="-11 -9 22 15" aria-hidden className="h-2 w-3">
+          <path d="M-8 5-10-5.5l5.5 4L0-8.5l4.5 7L10-5.5 8 5Z" fill="currentColor" />
+        </svg>
       )}
     </span>
   );
@@ -77,6 +85,7 @@ export function Pile({
   pictureMs?: number;
 }) {
   const top = cards.at(-1);
+  const { sides } = useDeck();
   const soft = useSoftDisabled(!target || !onPick);
   if (top === undefined) {
     return (
@@ -101,7 +110,8 @@ export function Pile({
       {cards.length > 1 && (
         <span
           aria-hidden
-          className="absolute inset-0 translate-x-[3px] translate-y-[3px] rounded-md bg-[#d9d2bd] shadow-[0_1px_0_rgb(0_0_0/0.3)]"
+          className="absolute inset-0 translate-x-[3px] translate-y-[3px] rounded-md shadow-[0_1px_0_rgb(0_0_0/0.3)]"
+          style={{ background: sides[1] }}
         />
       )}
       <PlayingCard
@@ -131,6 +141,7 @@ export function Deck({
   onPick?: () => void;
 }) {
   const soft = useSoftDisabled(!target || !onPick);
+  const { sides } = useDeck();
   return (
     <button
       type="button"
@@ -141,11 +152,13 @@ export function Deck({
     >
       <span
         aria-hidden
-        className="absolute inset-0 translate-x-[5px] translate-y-[5px] rounded-md bg-[#d9d2bd] shadow-[0_1px_0_rgb(0_0_0/0.3)]"
+        className="absolute inset-0 translate-x-[5px] translate-y-[5px] rounded-md shadow-[0_1px_0_rgb(0_0_0/0.3)]"
+        style={{ background: sides[1] }}
       />
       <span
         aria-hidden
-        className="absolute inset-0 translate-x-[2.5px] translate-y-[2.5px] rounded-md bg-[#efe9d6] shadow-[0_1px_0_rgb(0_0_0/0.3)]"
+        className="absolute inset-0 translate-x-[2.5px] translate-y-[2.5px] rounded-md shadow-[0_1px_0_rgb(0_0_0/0.3)]"
+        style={{ background: sides[0] }}
       />
       <PlayingCard card={null} width={width} target={target} decorative />
     </button>

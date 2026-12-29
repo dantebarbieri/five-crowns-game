@@ -76,6 +76,8 @@ export interface GameView {
   final_turn: boolean;
   totals: number[];
   round_points: number[][];
+  /** Who went out in each finished round. Missing from a server older than this page. */
+  round_went_out?: (number | null)[];
   results: PlayerResult[] | null;
   closed_by_lap_limit: boolean;
   winners: number[];

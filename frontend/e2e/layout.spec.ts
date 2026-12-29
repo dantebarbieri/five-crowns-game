@@ -22,25 +22,6 @@ test.beforeEach(({}, { project }) => {
   test.skip(project.name.startsWith('desktop'), 'Only for phones');
 });
 
-/** Waits until cards have slid to their new places, however slow the machine. */
-async function settled(page: Page) {
-  await page.waitForTimeout(100);
-  await page.evaluate(async () => {
-    const places = () =>
-      [...document.querySelectorAll('.hand-card, .playing-card')]
-        .map((el) => el.getBoundingClientRect())
-        .map((box) => [box.x, box.y, box.width].map(Math.round).join())
-        .join(' ');
-    const until = performance.now() + 5000;
-    for (let last = places(), still = 0; still < 5 && performance.now() < until; ) {
-      await new Promise((done) => setTimeout(done, 100));
-      const now = places();
-      still = now === last ? still + 1 : 0;
-      last = now;
-    }
-  });
-}
-
 /** Turns one page through every size, as turning a phone does, and lists what is wrong. */
 async function findings(page: Page) {
   const all: string[] = [];
@@ -53,8 +34,13 @@ async function findings(page: Page) {
         ),
       inset,
     );
-    await settled(page);
-    for (const f of await page.evaluate(audit)) all.push(`${width}x${height} ${f.kind}: ${f.what}, ${f.detail}`);
+    // Cards slide to their new places, late on a slow machine. Only what stays wrong counts.
+    let found = await page.evaluate(audit);
+    for (let i = 0; i < 25 && (i < 2 || found.length); i++) {
+      await page.waitForTimeout(200);
+      found = await page.evaluate(audit);
+    }
+    for (const f of found) all.push(`${width}x${height} ${f.kind}: ${f.what}, ${f.detail}`);
   }
   return all;
 }

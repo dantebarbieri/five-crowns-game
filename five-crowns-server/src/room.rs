@@ -30,6 +30,8 @@ use crate::strategies;
 
 pub const MIN_PLAYERS: usize = 2;
 pub const MAX_PLAYERS: usize = 7;
+/// Short, because seven names share a phone's width.
+const BOT_NAMES: [&str; 7] = ["Mia", "Leo", "Zoe", "Max", "Eva", "Sam", "Ivy"];
 /// The most cards a hand can hold.
 const MAX_HAND: usize = 14;
 
@@ -555,8 +557,13 @@ impl Room {
             PlayerSlot::empty()
         } else if let Some(name) = player_type.strip_prefix("Bot:") {
             strategies::for_rules(name, &self.rules)?;
+            let taken = |n: &str| {
+                let mut others = self.players.iter().enumerate().filter(|(i, _)| *i != slot);
+                others.any(|(_, p)| p.name == n)
+            };
+            let free = BOT_NAMES.iter().find(|n| !taken(n));
             PlayerSlot {
-                name: name.to_string(),
+                name: free.unwrap_or(&name).to_string(),
                 slot_type: PlayerSlotType::Bot {
                     strategy: name.to_string(),
                 },

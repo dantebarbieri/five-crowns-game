@@ -1,20 +1,36 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { evaluateGroups } from '@/lib/engine';
-import { allCards, handFromCards, labelGroups, sortLoose, splitHand, updateHand, type Hand } from '@/lib/hand';
-import type { CardCode } from '@/types';
+import {
+  allCards,
+  handFromArrangement,
+  handFromCards,
+  labelGroups,
+  sortLoose,
+  splitHand,
+  updateHand,
+  type Hand,
+} from '@/lib/hand';
+import type { Arrangement, CardCode } from '@/types';
+
+/** Somewhere that remembers an arrangement when this screen is gone. */
+export interface KeepHand {
+  saved?: Arrangement;
+  save: (arrangement: Arrangement) => void;
+}
 
 /**
  * A player's arrangement of their hand. Kept per player and round, so a hot-seat
  * player finds their cards the way they left them.
  */
-export function useHand(owner: string, cards: CardCode[] | null, wildRank: number) {
+export function useHand(owner: string, cards: CardCode[] | null, wildRank: number, keep?: KeepHand) {
+  const save = keep?.save;
   const store = useRef(new Map<string, Hand>());
   const [, redraw] = useState(0);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
 
   const hand = useMemo(() => {
     if (!cards) return handFromCards([]);
-    const old = store.current.get(owner);
+    const old = store.current.get(owner) ?? (keep?.saved && handFromArrangement(keep.saved));
     const next = old ? updateHand(old, cards) : sortLoose(handFromCards(cards), 'rank', wildRank);
     store.current.set(owner, next);
     return next;
@@ -25,8 +41,9 @@ export function useHand(owner: string, cards: CardCode[] | null, wildRank: numbe
     (next: Hand) => {
       store.current.set(owner, next);
       redraw((n) => n + 1);
+      save?.(splitHand(next));
     },
-    [owner],
+    [owner, save],
   );
 
   const labeled = useMemo(() => {

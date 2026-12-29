@@ -2,7 +2,7 @@ import { useId, type ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
 const field =
-  'h-10 w-full min-w-0 rounded-md border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 sm:text-sm';
+  'block h-10 w-full min-w-0 rounded-md border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 sm:text-sm';
 
 export function Input({ className, ...props }: ComponentProps<'input'>) {
   return <input className={cn(field, className)} {...props} />;

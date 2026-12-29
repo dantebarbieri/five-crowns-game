@@ -76,6 +76,8 @@ export interface PlayerPanelProps {
   /** Replaces the usual status line, in lessons. */
   coach?: ReactNode;
   maxCardWidth?: number;
+  /** A bot plays this hand. */
+  watching?: boolean;
 }
 
 /** The viewer's hand with everything they can do with it. */
@@ -91,13 +93,14 @@ export function PlayerPanel({
   drawnKey,
   coach,
   maxCardWidth,
+  watching,
 }: PlayerPanelProps) {
   const { hand, setHand, selected, setSelected, toggle } = state;
   const [order, setOrder] = useState<SortOrder>('rank');
   const [ask, setAsk] = useState<Ask | null>(null);
   const wild = view.wild_rank;
   const cards = allCards(hand);
-  const mine = view.current_player === view.viewer;
+  const mine = !watching && view.current_player === view.viewer;
   const discarding = mine && view.phase === 'discard';
   const laid = view.laid.find((l) => l.player === view.viewer);
 
@@ -172,6 +175,7 @@ export function PlayerPanel({
   const grouped = selected.size > 0 && [...selected].every((k) => !loose.some((c) => c.key === k));
   const status = (() => {
     if (laid) return 'Your hand is down. Waiting for the others.';
+    if (watching) return 'A bot is playing this hand.';
     if (!mine) return `${view.player_names[view.current_player]} is playing.`;
     if (view.phase === 'draw') {
       const from = isShared(view)

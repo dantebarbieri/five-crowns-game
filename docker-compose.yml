@@ -1,0 +1,49 @@
+# Local or standalone deployment:
+#
+#   docker compose up -d --build
+#   open http://localhost:${FIVE_CROWNS_FRONTEND_PORT:-8080}
+
+name: five-crowns
+
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend.Dockerfile
+    image: five-crowns-frontend
+    container_name: five-crowns-frontend
+    restart: unless-stopped
+    ports:
+      - "${FIVE_CROWNS_FRONTEND_PORT:-8080}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - five-crowns
+
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend.Dockerfile
+    image: five-crowns-server
+    container_name: five-crowns-server
+    restart: unless-stopped
+    environment:
+      FIVE_CROWNS_PORT: "8080"
+      # nginx proxies /api/* on the same origin, so no CORS is needed.
+      FIVE_CROWNS_CORS_ORIGIN: ${FIVE_CROWNS_CORS_ORIGIN:-}
+      RUST_LOG: ${RUST_LOG:-five_crowns_server=info,tower_http=info}
+    # Time to close sockets with 1012 and flush the ledger.
+    stop_grace_period: 15s
+    volumes:
+      - five-crowns-data:/data
+    networks:
+      five-crowns:
+        aliases:
+          - backend
+
+volumes:
+  five-crowns-data:
+
+networks:
+  five-crowns:

@@ -1,0 +1,177 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Button } from '@/components/ui/button';
+import { Choice } from '@/components/ui/field';
+import { useAccount, useOnline } from '@/lib/accounts';
+import { ruleSet } from '@/lib/engine';
+
+/** What the accounts service says about this player's search for a game. */
+interface MatchState {
+  state: 'none' | 'queued' | 'reserved' | 'creating' | 'assigned' | 'playing';
+  request_id?: string;
+  url?: string;
+}
+
+/** The path of a table on this site, or null if the address points elsewhere. */
+export function roomPath(url: string | undefined): string | null {
+  if (!url) return null;
+  try {
+    const { origin, pathname } = new URL(url, window.location.origin);
+    return origin === window.location.origin && /^\/rooms\/[A-Za-z0-9-]+$/.test(pathname) ? pathname : null;
+  } catch {
+    return null;
+  }
+}
+
+export function useMatch() {
+  const { client, matchmaking } = useAccount();
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const state = (matchmaking ?? { state: 'none' }) as MatchState;
+  const send = async (path: string, method: string, body?: unknown) => {
+    if (!client) return false;
+    setBusy(true);
+    setProblem(null);
+    try {
+      await client.api(`/v1/matchmaking/${path}`, {
+        method,
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      await client.resync();
+      return true;
+    } catch (error) {
+      const { accountErrorMessage } = await import('@danteb/accounts-client');
+      setProblem(accountErrorMessage(error));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { state, busy, problem, send };
+}
+
+/** Follows a search for a game on every page, so nobody misses their table. */
+export function MatchBar() {
+  const { state, busy, problem, send } = useMatch();
+  const [accepted, setAccepted] = useState<string | null>(null);
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const taken = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (state.state !== 'assigned' || !state.url || taken.current === state.url) return;
+    taken.current = state.url;
+    const path = roomPath(state.url);
+    if (path) navigate(path);
+    else window.location.assign(state.url);
+  }, [state.state, state.url, navigate]);
+
+  if (state.state === 'none' || state.state === 'playing' || pathname.startsWith('/rooms/')) return null;
+  const waiting = accepted === state.request_id;
+  return (
+    <div
+      role="status"
+      className="fixed inset-x-3 bottom-3 z-40 flex flex-wrap items-center gap-2 rounded-lg border bg-card px-4 py-3 shadow-lg sm:left-auto sm:w-96"
+    >
+      <p className="flex-1 text-sm">
+        {problem ??
+          (state.state === 'queued'
+            ? 'Looking for players…'
+            : state.state !== 'reserved'
+              ? 'Setting up your table…'
+              : waiting
+                ? 'Waiting for the others to accept…'
+                : 'Your table is ready.')}
+      </p>
+      {state.state === 'reserved' && !waiting && (
+        <Button
+          size="sm"
+          disabled={busy}
+          onClick={async () => {
+            if (await send(`requests/${state.request_id}/accept`, 'POST')) setAccepted(state.request_id ?? null);
+          }}
+        >
+          Accept
+        </Button>
+      )}
+      {(state.state === 'queued' || state.state === 'reserved') && (
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => void send('queue', 'DELETE')}>
+          {state.state === 'reserved' && !waiting ? 'Decline' : 'Stop'}
+        </Button>
+      )}
+    </div>
+  );
+}
+
+/** Ask to be seated with strangers. Only shown when accounts are on. */
+export function FindMatch() {
+  const { meta } = useOnline();
+  const { account } = useAccount();
+  const { state, busy, problem, send } = useMatch();
+  const pools = meta?.accounts?.pools ?? [];
+  const [rules, setRules] = useState('standard');
+  const [kind, setKind] = useState<'casual' | 'rated'>('casual');
+  const pool = pools.find((p) => p.rules === rules);
+  if (!meta?.accounts || pools.length === 0) return null;
+  const back = state.state === 'playing' ? roomPath(state.url) : null;
+  return (
+    <section aria-labelledby="find-match" className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
+      <h2 id="find-match" className="font-display text-2xl font-bold">
+        Find a match
+      </h2>
+      {back ? (
+        <>
+          <p className="text-sm">You are in a matched game.</p>
+          <Button asChild>
+            <Link to={back}>Return to the game</Link>
+          </Button>
+        </>
+      ) : (
+        <>
+          <Choice
+            label="Rules"
+            value={rules}
+            options={pools.map((p) => ({ value: p.rules, label: ruleSet(p.rules).name }))}
+            onChange={setRules}
+          />
+          <Choice
+            label="Stakes"
+            value={kind}
+            options={[
+              { value: 'casual', label: 'Casual' },
+              { value: 'rated', label: 'Rated' },
+            ]}
+            onChange={setKind}
+          />
+          <p className="text-sm text-muted-foreground">
+            {kind === 'rated'
+              ? 'Rated games have no hints, and leaving one gives your seat to a bot for good.'
+              : 'Casual games do not change your rating.'}{' '}
+            Tables seat four, or fewer if nobody else turns up within a minute.
+          </p>
+          {problem && (
+            <p role="alert" className="text-sm text-destructive">
+              {problem}
+            </p>
+          )}
+          <Button
+            disabled={busy || !account || state.state !== 'none' || !pool}
+            onClick={() =>
+              pool &&
+              void send('queue', 'POST', {
+                game: 'fivecrowns',
+                variant: rules,
+                pool: pool[kind],
+                rated: kind === 'rated',
+                rules_version: meta.accounts!.rules_version,
+              })
+            }
+          >
+            Find players
+          </Button>
+          {!account && <p className="text-sm">Connect your account at the top of the page first.</p>}
+        </>
+      )}
+    </section>
+  );
+}

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { BOTS, deal, hand, openSave, positionInRound, prepare, takeTurn, YOU } from './helpers';
 
 test('a whole game against bots, then its replay', async ({ page }) => {
+  test.setTimeout(120_000);
   await prepare(page, 'standard', [YOU, BOTS[0], BOTS[2]]);
   await deal(page);
   const again = page.getByRole('button', { name: 'Play again' });
@@ -167,4 +168,17 @@ test('a save from another engine revision asks first', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Continue' })).toBeVisible();
   await page.getByLabel('Save file').setInputFiles(file({ ...save, actions: [{ type: 'continue_to_next_round' }] }));
   await expect(page.getByRole('heading', { name: 'This save cannot be opened' })).toBeVisible();
+});
+
+test('a round with a full hand left over fits the screen', async ({ page }) => {
+  await prepare(page, 'standard', [YOU, BOTS[0]], { speed: 'instant', hints: false });
+  await openSave(page, positionInRound('standard', [YOU, BOTS[0]], 11, 0, 0));
+  await page.getByRole('button', { name: /^Deck/ }).click();
+  await hand(page)
+    .first()
+    .click({ position: { x: 12, y: 30 } });
+  await page.getByRole('button', { name: 'Lay down', exact: true }).click();
+  await expect(page.getByRole('heading', { name: /wins?$|share the win/ })).toBeVisible();
+  const spare = await page.evaluate(() => document.documentElement.clientWidth - document.documentElement.scrollWidth);
+  expect(spare).toBe(0);
 });

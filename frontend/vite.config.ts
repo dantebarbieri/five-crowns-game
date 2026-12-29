@@ -4,6 +4,9 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 
+// The online server: `cargo run -p five-crowns-server -- --port 3101`.
+const proxy = { '/api': { target: 'http://127.0.0.1:3101', ws: true, xfwd: true } };
+
 export default defineConfig({
   plugins: [
     react(),
@@ -29,7 +32,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,wasm,png,svg,woff2}'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api/],
+        navigateFallbackDenylist: [/^\/api\//],
       },
     }),
   ],
@@ -37,8 +40,8 @@ export default defineConfig({
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },
-  server: { port: 5183, strictPort: true },
-  preview: { port: 5183, strictPort: true },
+  server: { port: 5183, strictPort: true, proxy },
+  preview: { port: 5183, strictPort: true, proxy },
   build: { target: 'esnext' },
   test: {
     globals: true,

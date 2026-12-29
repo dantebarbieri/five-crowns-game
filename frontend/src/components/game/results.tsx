@@ -45,7 +45,7 @@ export function RoundResults({ view }: { view: GameView }) {
               ))}
               {result.leftover.length > 0 && (
                 <figure>
-                  <div className="flex gap-1 rounded-md outline-2 outline-offset-2 outline-dashed outline-[#e8a196]">
+                  <div className="flex flex-wrap gap-1 rounded-md outline-2 outline-offset-2 outline-dashed outline-[#e8a196]">
                     {result.leftover.map((card, i) => (
                       <PlayingCard key={i} card={card} wildRank={view.wild_rank} width={36} />
                     ))}

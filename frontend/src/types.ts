@@ -43,6 +43,12 @@ export interface PlayerResult {
   points: number;
 }
 
+/** How a player has sorted and grouped their hand. */
+export interface Arrangement {
+  groups: CardCode[][];
+  loose: CardCode[];
+}
+
 /** One player's view of a game, as `GameView` in the engine. */
 export interface GameView {
   rules: string;
@@ -74,6 +80,9 @@ export interface GameView {
   closed_by_lap_limit: boolean;
   winners: number[];
 }
+
+/** A number, or 64 hex characters for online games. */
+export type GameSeed = number | string;
 
 export interface Seat {
   name: string;

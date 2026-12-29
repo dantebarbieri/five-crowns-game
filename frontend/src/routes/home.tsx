@@ -28,7 +28,10 @@ export default function HomeRoute() {
               </Button>
             )}
             <Button asChild size="lg" variant="secondary">
-              <Link to="/play">New game</Link>
+              <Link to="/play">Play here</Link>
+            </Button>
+            <Button asChild size="lg" variant="secondary">
+              <Link to="/online">Play online</Link>
             </Button>
             <Button asChild size="lg" variant="secondary">
               <Link to="/rules">Learn the rules</Link>
@@ -60,12 +63,17 @@ export default function HomeRoute() {
           ))}
         </div>
       </section>
-      <section className="grid gap-6 sm:grid-cols-3">
+      <section className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {[
           {
             to: '/play',
             title: 'Play here',
             text: 'Two to seven players on one device: people, bots or a mix. Every game is saved as you go.',
+          },
+          {
+            to: '/online',
+            title: 'Play online',
+            text: 'Send friends a link and play from anywhere. Bots can fill the empty seats.',
           },
           {
             to: '/rules',

@@ -2,6 +2,7 @@
   "name": "five-crowns-frontend",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.28.0",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
@@ -27,6 +28,7 @@
     "workbox-window": "^7.4.1"
   },
   "dependencies": {
+    "@danteb/accounts-client": "file:vendor/danteb-accounts-client-0.2.0.tgz",
     "@fontsource/barlow-condensed": "^6.0.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.3",

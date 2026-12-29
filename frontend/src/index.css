@@ -288,3 +288,10 @@
     transition: none;
   }
 }
+
+/* The shared account widget, in this site's colors. */
+accounts-header {
+  color: var(--foreground);
+  --account-header-surface: var(--card);
+  --account-header-accent: var(--primary);
+}

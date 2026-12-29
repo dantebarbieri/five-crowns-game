@@ -7,7 +7,17 @@ export default defineConfig({
   workers: 4,
   reporter: 'list',
   use: { baseURL: 'http://localhost:5183', serviceWorkers: 'block' },
-  webServer: { command: 'pnpm preview', url: 'http://localhost:5183', reuseExistingServer: true },
+  webServer: [
+    { command: 'pnpm preview', url: 'http://localhost:5183', reuseExistingServer: true },
+    {
+      // Always a fresh one: its limits on new tables count across runs.
+      command: 'cargo run -p five-crowns-server -- --port 3101 --admin-addr ""',
+      cwd: '..',
+      url: 'http://127.0.0.1:3101/api/meta',
+      timeout: 300_000,
+      env: { RUST_LOG: 'warn' },
+    },
+  ],
   projects: [
     { name: 'iphone-webkit', use: { ...devices['iPhone 13'], viewport: { width: 390, height: 660 } } },
     { name: 'phone-chromium', use: { ...devices['Pixel 7'], viewport: { width: 390, height: 660 } } },

@@ -29,6 +29,11 @@ export const hand = (page: Page) => page.getByRole('group', { name: 'Your hand' 
 /** Take one full turn the way the hints suggest. */
 export async function takeTurn(page: Page) {
   await page.getByRole('button', { name: /^Deck/ }).click();
+  // Online, the card arrives a moment later.
+  await page
+    .getByRole('button', { name: /^(Discard$|Discard the|Lay down$|Go out$)/ })
+    .first()
+    .waitFor();
   await page.getByRole('button', { name: 'Suggest melds' }).click();
   const goOut = page.getByRole('button', { name: 'Go out', exact: true });
   const layDown = page.getByRole('button', { name: 'Lay down', exact: true });

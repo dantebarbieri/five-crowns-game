@@ -209,6 +209,7 @@ function SeatBox({
   player,
   first,
   tag,
+  note,
   cardWidth,
   onDraw,
   pictureMs,
@@ -217,6 +218,7 @@ function SeatBox({
   player: number;
   first: boolean;
   tag: string | null;
+  note?: string | null;
   cardWidth: number;
   onDraw?: (source: 'deck' | number) => void;
   pictureMs?: number;
@@ -242,7 +244,7 @@ function SeatBox({
             active ? 'font-bold text-[#f7d98b]' : 'text-felt-muted',
           )}
         >
-          {active ? 'Playing' : (tag ?? <span className="sr-only">{`Seat ${player + 1}`}</span>)}
+          {note ?? (active ? 'Playing' : (tag ?? <span className="sr-only">{`Seat ${player + 1}`}</span>))}
         </p>
         <p className="w-full truncate text-xs leading-4 font-semibold sm:text-sm sm:leading-5">
           {view.player_names[player]}
@@ -328,6 +330,7 @@ export function TableView({
   roomy,
   compact,
   aside,
+  notes,
 }: {
   view: GameView;
   /** Given only when the viewer may draw. */
@@ -338,6 +341,8 @@ export function TableView({
   /** Other things need the height on a large screen. */
   compact?: boolean;
   aside?: ReactNode;
+  /** A word about a player in place of their position. */
+  notes?: (string | null)[];
 }) {
   const [ref, measured] = useWidth();
   const width = measured || 366;
@@ -364,6 +369,7 @@ export function TableView({
             player={player}
             first={i === 0}
             tag={seatTag(view, i, order.length)}
+            note={notes?.[player]}
             cardWidth={seatCard}
             onDraw={onDraw}
             pictureMs={pictureMs}

@@ -1,7 +1,7 @@
 # Design
 
-Status: Milestone 2 (engine, bots, browser app with local play, rules, replays
-and simulator). No server, accounts or bot ratings yet.
+Status: Milestone 3 (engine, bots, browser app, online server with optional shared
+accounts). Bots have no measured ratings yet.
 
 ## Rules and sources
 
@@ -37,7 +37,7 @@ are shuffled into a new deck.
 ## Engine
 
 `five-crowns-core` has one state machine, `Game`, for play, simulation, replay
-and later online rooms.
+and online rooms.
 
 - **`Rules`** describes a rule set: piles, who may draw from them, where
   discards go. The engine never asks which rule set it has. A discard draw always
@@ -50,7 +50,8 @@ and later online rooms.
 - **Secrecy.** Views hold a player's own hand, public piles, and cards others are
   known to hold because they took them face up. A test reshuffles every hidden
   card and requires each view and each bot decision to stay the same.
-- **Determinism.** The seed drives only shuffles. Each bot decision gets its own
+- **Determinism.** A seed is a number below 2^53, or a random 256-bit key for online
+  games, so nobody can search for the shuffle that dealt their hand. It drives only shuffles. Each bot decision gets its own
   generator from the seed, action number and seat, so a resumed game continues
   identically. `GameHistory::verify` replays a history and compares every card.
 - **`ENGINE_REV`** must be raised when an old action log would replay differently.
@@ -193,8 +194,9 @@ file that calls it, and every meld, score and legal move the page shows comes fr
 - **Replays** rebuild the game from its log. For each hand they show the solver's best
   arrangement and, on a discard, its best discard next to the one chosen. "Best" means
   fewest points left right now, which is not always the best long-term play.
-- **Simulations** run in a worker in 40 ms slices, so pausing is immediate. Each game is
-  one observation, because its seats and rounds are not independent. Comparing rule sets
+- **Simulations** are split over several workers in 40 ms slices, so pausing is immediate.
+  Workers return exact sums, so the split does not change the result. Seating is shuffled
+  for each game, so nobody always plays after the same bot. Each game is one observation, because its seats and rounds are not independent. Comparing rule sets
   treats the two batches as independent.
 - **Rules lessons** are saves found by the `lesson_fixture` example. A test fails if the
   engine no longer accepts them; run the example again after raising `ENGINE_REV`.
@@ -206,6 +208,101 @@ Turns in WASM, four of the same bot under Aunt Janet's Rules, on an M5 Max:
 | Actuary, Purist | 406, 388 | 426, 399 |
 | Sprinter | 85 | 87 |
 | The rest | 1 to 8 | 1 to 8 |
+
+## Online play
+
+`five-crowns-server` (axum) holds up to 100 rooms in memory and writes every action to
+SQLite before anyone sees its result, so games resume after a crash or a deploy.
+
+### Secrecy
+
+- **No message describes a move.** A socket wakes when its room changes and is sent only
+  its own `RoomState` and its own `GameView`. There is no broadcast to filter wrongly.
+- A person's sorted hand is saved for them alone and returned once per connection.
+- Replays exist only after a game ends. If anyone played with an account, only those
+  accounts may open it, and everyone else gets the same 404 as for an unknown game.
+- Seeds and hands are never logged and never sent to accounts.
+- The session token is sent in the first WebSocket message, never in a URL.
+- `tests/secrecy.rs` reshuffles all hidden cards under a running server and requires every
+  client to receive exactly the same bytes. It was checked against three leaks put in on
+  purpose, and caught each.
+
+### Moves
+
+Each action carries the `seq` of the state it answers. Any other `seq` is refused, so a
+double tap or a resend can never play twice. The browser sends a move again if the server
+was paused for a deploy, or if the connection dropped before an answer came.
+
+### Time
+
+| Situation | What happens |
+|---|---|
+| Turn timer | Off, or 10 to 600 seconds for each draw or discard; 60 at first. Discards get 5 more seconds for each card above nine |
+| Time runs out | Draw from the deck and discard that card. On a last turn, the best melds are laid down |
+| Casual player away | After one timed-out turn, or 120 seconds with the timer off, Greedy plays until they return |
+| Rated player away | 120 seconds on their own turn, then Greedy has the seat for good. Paused while accounts is down |
+| Between rounds | 60 seconds, or until every connected person is ready |
+| Host away | Another connected person becomes host after 10 seconds |
+| Away in the lobby | The seat is freed after 60 seconds |
+
+### Hints
+
+On at first in casual rooms, and the host can turn them off. Off and locked in rated games.
+The server then leaves `can_go_out` out of the view. A person can still work out their own
+hand with other software; no server can prevent that. Going out with a fully grouped hand
+is always offered, because it is a move and not a suggestion.
+
+### Limits
+
+4 KB for each message or request (1 MB for a finished browser game), 100 messages in 10
+seconds for each socket, 30 new rooms and 120 joins in 10 minutes for each address, 30
+spectators, 20 characters in a name. IPv6 addresses count by /64. The address is the last
+public one in `X-Forwarded-For`, so the server must sit behind a proxy that sets it.
+
+### Close codes
+
+| Code | Meaning | The browser |
+|---|---|---|
+| 1008 | Bad first message, wrong account or too many messages | Tries three times, then explains |
+| 1012 | Server restarting | Reconnects after a second |
+| 4401 | Account signed out everywhere | Asks for the account |
+| 4404 | Room or seat gone | Stops |
+| 4409 | Seat opened elsewhere | Stops, and offers to take it back |
+
+After 20 seconds the browser sends a ping, and it reconnects if nothing answers for 8.
+
+### Accounts
+
+Accounts are optional and switched on when the server starts, through `ACCOUNTS_*`
+variables. The browser learns of them from `/api/meta` and only then loads their code.
+The game ID is `fivecrowns`. Pools always match the room's rule set:
+
+| | Rated | Casual |
+|---|---|---|
+| Standard | `fivecrowns:ffa` | `fivecrowns:casual` |
+| Aunt Janet's Rules | `fivecrowns:janet-ffa` | `fivecrowns:janet-casual` |
+
+A finished game against bots in the browser is sent to the player's history if they have a
+full account. The server replays it and refuses it if any move was illegal.
+
+### Deployment
+
+`docker/` builds two images. nginx serves the site and passes `/api/` to `backend:8080`.
+The server runs as 65534:65534 and keeps `game.db` in `/data`.
+
+| Variable | Default in the image | |
+|---|---|---|
+| `FIVE_CROWNS_PORT` | `8080` | |
+| `FIVE_CROWNS_CORS_ORIGIN` | empty | Another origin allowed to call the API |
+| `STATE_DIR` | `/data` | Without it, games are lost on a restart |
+| `ADMIN_ADDR` | `127.0.0.1:9090` | Used by `game-admin`. Empty turns it off |
+| `RUST_LOG` | `five_crowns_server=info,tower_http=info` | |
+| `ACCOUNTS_INTERNAL_URL`, `ACCOUNTS_PUBLIC_URL`, `ACCOUNTS_GAME_ID`, `ACCOUNTS_CREDENTIAL_FILE` | unset | All are needed for accounts |
+
+`game-admin` in the backend image offers `quiesce [--ttl S]`, `release`, `status`,
+`drain on|off`, `check-compat [--state-dir DIR] [--json]` and
+`export-replays <dir> [--state-dir DIR]`. It exits with 0 for success, 1 for failure
+and 2 for wrong usage.
 
 ## Cards and layout
 
@@ -242,4 +339,7 @@ the publisher.
 
 `pnpm lint`, `pnpm test` and `pnpm build` need the WASM package, from `pnpm wasm`.
 `pnpm test:e2e` plays the built app in WebKit and Chromium at phone size and in
-Chromium on a desktop. `node scripts/shots.mjs` retakes the review screenshots.
+Chromium on a desktop, and starts its own server on port 3101. Two browsers play a whole
+online game under each rule set, and one drops out and returns. A stand-in for the accounts
+service covers matchmaking and history in Chromium; the server's own tests use the accounts
+crate's test double. `node scripts/shots.mjs` retakes the review screenshots.

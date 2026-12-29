@@ -3,6 +3,8 @@ import type { SaveInfo } from '@/types';
 
 export interface StoredGame {
   id: string;
+  /** Absent in games saved before this was recorded. */
+  started?: number;
   updated: number;
   text: string;
   info: SaveInfo;
@@ -27,8 +29,10 @@ export function getGame(id: string): StoredGame | undefined {
 
 /** Returns false if the browser refused to store it. */
 export function storeGame(id: string, text: string): boolean {
-  const others = listGames().filter((g) => g.id !== id);
-  const game = { id, updated: Date.now(), text, info: inspectSave(text) };
+  const games = listGames();
+  const others = games.filter((g) => g.id !== id);
+  const started = games.find((g) => g.id === id)?.started ?? Date.now();
+  const game = { id, started, updated: Date.now(), text, info: inspectSave(text) };
   try {
     localStorage.setItem(KEY, JSON.stringify([game, ...others].slice(0, LIMIT)));
     return true;
@@ -42,7 +46,12 @@ export function deleteGame(id: string): void {
 }
 
 export function newGameId(): string {
-  return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, '0')).join('');
+  // `crypto.randomUUID` is missing on plain http, such as a phone on the local network.
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+  return hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
 }
 
 export function exportGame(text: string, names: string[]): void {

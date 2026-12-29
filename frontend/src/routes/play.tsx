@@ -3,19 +3,17 @@ import { Bot, Download, Minus, Play, Plus, Trash2, User } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { GameBoard } from '@/components/game/game-board';
 import { GameOptions } from '@/components/game/game-options';
+import { PlayTabs } from '@/components/online/play-tabs';
 import { ImportSave } from '@/components/import-save';
 import { Button } from '@/components/ui/button';
 import { Choice, Input, NativeSelect } from '@/components/ui/field';
 import { errorText, LocalGame, ruleSet, ruleSets } from '@/lib/engine';
 import { deleteGame, exportGame, getGame, listGames, newGameId, setReplay, storeGame } from '@/lib/saves';
 import { useSettings } from '@/lib/settings';
+import { useAccount } from '@/lib/accounts';
+import { enqueue, flush, submissionFor } from '@/lib/local-history';
+import { RULES_TEXT } from '@/lib/rules-text';
 import type { Seat } from '@/types';
-
-const RULES_TEXT: Record<string, string> = {
-  standard: 'The published game: one discard pile that everyone shares.',
-  aunt_janet:
-    'A house rule from Dante’s great-aunt Janet: everyone discards onto their own pile, and you may take the top card of any of them.',
-};
 
 const BOT_NAMES = ['Mia', 'Leo', 'Zoe', 'Max', 'Eva', 'Sam', 'Ivy'];
 const SETUP_KEY = 'five-crowns.setup';
@@ -167,97 +165,100 @@ export function PlayRoute() {
   };
 
   return (
-    <main className="mx-auto grid max-w-6xl gap-10 px-4 py-6 sm:px-6 lg:grid-cols-[3fr_2fr]">
-      <section aria-labelledby="new-game" className="space-y-6">
-        <h1 id="new-game" className="font-display text-4xl font-bold">
-          New game
-        </h1>
-        <div>
-          <Choice
-            label="Rules"
-            value={setup.rules}
-            options={ruleSets().map((r) => ({ value: r.id, label: r.name }))}
-            onChange={(id) => setSetup({ rules: id, seats: allowed(id, seats) })}
-          />
-          <p className="mt-2 text-sm text-muted-foreground">{RULES_TEXT[setup.rules]}</p>
-        </div>
-        <div className="space-y-2">
-          <h2 className="text-sm font-medium">Players, in turn order</h2>
-          <ol className="space-y-2">
-            {seats.map((seat, i) => {
-              const info = rules.strategies.find((s) => s.name === seat.strategy);
-              return (
-                <li key={i} className="rounded-lg border bg-card p-2.5">
-                  <div className="flex items-center gap-2">
-                    {seat.strategy ? (
-                      <Bot aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-                    ) : (
-                      <User aria-hidden className="size-5 shrink-0 text-primary" />
-                    )}
-                    <Input
-                      aria-label={`Name of player ${i + 1}`}
-                      value={seat.name}
-                      maxLength={16}
-                      onChange={(e) => setSeat(i, { name: e.target.value })}
-                    />
-                    <NativeSelect
-                      aria-label={`Who plays seat ${i + 1}`}
-                      value={seat.strategy ?? ''}
-                      onChange={(e) => setSeat(i, { strategy: e.target.value || null })}
-                    >
-                      <option value="">Person</option>
-                      <optgroup label="Bots">
-                        {rules.strategies.map((s) => (
-                          <option key={s.name} value={s.name}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </optgroup>
-                    </NativeSelect>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Remove ${seat.name || `player ${i + 1}`}`}
-                      disabled={seats.length <= rules.min_players}
-                      onClick={() => setSetup({ ...setup, seats: seats.filter((_, at) => at !== i) })}
-                    >
-                      <Minus />
-                    </Button>
-                  </div>
-                  {info && <p className="mt-1.5 pl-7 text-sm text-muted-foreground">{info.summary}</p>}
-                </li>
-              );
-            })}
-          </ol>
-          <Button variant="outline" disabled={seats.length >= rules.max_players} onClick={addSeat}>
-            <Plus aria-hidden /> Add a player
-          </Button>
-          {people > 1 && (
-            <p className="text-sm text-muted-foreground">
-              Hands are hidden between turns, and the game asks you to pass the device.
+    <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6">
+      <PlayTabs />
+      <div className="grid gap-10 lg:grid-cols-[3fr_2fr]">
+        <section aria-labelledby="new-game" className="space-y-6">
+          <h1 id="new-game" className="font-display text-4xl font-bold">
+            New game
+          </h1>
+          <div>
+            <Choice
+              label="Rules"
+              value={setup.rules}
+              options={ruleSets().map((r) => ({ value: r.id, label: r.name }))}
+              onChange={(id) => setSetup({ rules: id, seats: allowed(id, seats) })}
+            />
+            <p className="mt-2 text-sm text-muted-foreground">{RULES_TEXT[setup.rules]}</p>
+          </div>
+          <div className="space-y-2">
+            <h2 className="text-sm font-medium">Players, in turn order</h2>
+            <ol className="space-y-2">
+              {seats.map((seat, i) => {
+                const info = rules.strategies.find((s) => s.name === seat.strategy);
+                return (
+                  <li key={i} className="rounded-lg border bg-card p-2.5">
+                    <div className="flex items-center gap-2">
+                      {seat.strategy ? (
+                        <Bot aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+                      ) : (
+                        <User aria-hidden className="size-5 shrink-0 text-primary" />
+                      )}
+                      <Input
+                        aria-label={`Name of player ${i + 1}`}
+                        value={seat.name}
+                        maxLength={16}
+                        onChange={(e) => setSeat(i, { name: e.target.value })}
+                      />
+                      <NativeSelect
+                        aria-label={`Who plays seat ${i + 1}`}
+                        value={seat.strategy ?? ''}
+                        onChange={(e) => setSeat(i, { strategy: e.target.value || null })}
+                      >
+                        <option value="">Person</option>
+                        <optgroup label="Bots">
+                          {rules.strategies.map((s) => (
+                            <option key={s.name} value={s.name}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      </NativeSelect>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Remove ${seat.name || `player ${i + 1}`}`}
+                        disabled={seats.length <= rules.min_players}
+                        onClick={() => setSetup({ ...setup, seats: seats.filter((_, at) => at !== i) })}
+                      >
+                        <Minus />
+                      </Button>
+                    </div>
+                    {info && <p className="mt-1.5 pl-7 text-sm text-muted-foreground">{info.summary}</p>}
+                  </li>
+                );
+              })}
+            </ol>
+            <Button variant="outline" disabled={seats.length >= rules.max_players} onClick={addSeat}>
+              <Plus aria-hidden /> Add a player
+            </Button>
+            {people > 1 && (
+              <p className="text-sm text-muted-foreground">
+                Hands are hidden between turns, and the game asks you to pass the device.
+              </p>
+            )}
+          </div>
+          <GameOptions settings={settings} update={update} />
+          {problem && (
+            <p role="alert" className="text-sm text-destructive">
+              {problem}
             </p>
           )}
-        </div>
-        <GameOptions settings={settings} update={update} />
-        {problem && (
-          <p role="alert" className="text-sm text-destructive">
-            {problem}
-          </p>
-        )}
-        <Button size="lg" className="w-full sm:w-auto" disabled={people === 0} onClick={start}>
-          Deal the first round
-        </Button>
-        {people === 0 && (
-          <p className="text-sm">
-            At least one person has to play. To watch bots, use the{' '}
-            <Link to="/simulator" className="underline underline-offset-4">
-              simulator
-            </Link>
-            .
-          </p>
-        )}
-      </section>
-      <SavedGames version={version} refresh={() => setVersion((v) => v + 1)} />
+          <Button size="lg" className="w-full sm:w-auto" disabled={people === 0} onClick={start}>
+            Deal the first round
+          </Button>
+          {people === 0 && (
+            <p className="text-sm">
+              At least one person has to play. To watch bots, use the{' '}
+              <Link to="/simulator" className="underline underline-offset-4">
+                simulator
+              </Link>
+              .
+            </p>
+          )}
+        </section>
+        <SavedGames version={version} refresh={() => setVersion((v) => v + 1)} />
+      </div>
     </main>
   );
 }
@@ -277,9 +278,18 @@ export function GameRoute() {
     }
   }, [id]);
   const { game } = loaded;
+  const { account, getToken } = useAccount();
+  const full = account?.kind === 'full';
   const save = useCallback(() => {
-    if (game) setUnsaved(!storeGame(id, game.save()));
-  }, [game, id]);
+    if (!game) return;
+    const text = game.save();
+    setUnsaved(!storeGame(id, text));
+    if (!full || game.view(null).phase !== 'game_over') return;
+    const submission = submissionFor(id, text, getGame(id)?.started ?? Date.now(), Date.now());
+    if (!submission) return;
+    enqueue(submission);
+    void flush(getToken);
+  }, [game, id, full, getToken]);
 
   if (!game) {
     return (

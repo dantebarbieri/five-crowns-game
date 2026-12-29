@@ -1,8 +1,10 @@
 // Screenshots of every page for review: node scripts/shots.mjs [out-dir] [name-filter]
-// Expects `pnpm build && pnpm preview` on port 5183.
+// Expects `pnpm build && pnpm preview` on port 5183, and the server on 3101. The
+// server allows 30 new tables in ten minutes, so restart it between runs.
 import { mkdirSync, readFileSync } from 'node:fs';
 import { chromium, webkit } from '@playwright/test';
-import { BOTS, hand, openSave, positionInRound, YOU } from '../e2e/helpers.ts';
+import { signIn } from '../e2e/accounts-stub.ts';
+import { BOTS, hand, openSave, positionInRound, takeTurn, YOU } from '../e2e/helpers.ts';
 
 const out = process.argv[2] ?? 'shots';
 const only = process.argv[3] ?? '';
@@ -18,7 +20,109 @@ const draw = async (page) => {
   await page.getByRole('button', { name: /^Deck/ }).click();
   await page.waitForTimeout(1200);
 };
+/** Another person in the same browser. */
+const guest = async (page, code, how = 'Take a seat', name = 'Ben') => {
+  const context = await page.context().browser().newContext({ baseURL: 'http://localhost:5183' });
+  const other = await context.newPage();
+  await other.addInitScript(() => localStorage.setItem('five-crowns.settings', '{"speed":"instant"}'));
+  await other.goto(`/rooms/${code}`);
+  await other.getByLabel('Your name').fill(name);
+  await other.getByRole('button', { name: how }).click();
+  await other.getByRole('button', { name: how }).waitFor({ state: 'detached' });
+  return other;
+};
+const guest0 = async (page) =>
+  (await page.context().browser().newContext({ baseURL: 'http://localhost:5183' })).newPage();
+const table = async (page, { rules = 'Standard', seats = 4 } = {}) => {
+  await page.goto('/online');
+  await page.getByLabel('Your name').fill('Ann');
+  await page.getByText(rules, { exact: true }).first().click();
+  await page.getByRole('combobox', { name: 'Seats' }).selectOption(String(seats));
+  await page.getByRole('button', { name: 'Start a table' }).click();
+  await page.waitForURL(/rooms/);
+  return page.url().split('/').at(-1);
+};
+const dealt = async (page) => {
+  await page.getByRole('button', { name: 'Fill open seats with bots' }).click();
+  await page.getByRole('button', { name: 'Deal the first round' }).click();
+  await hand(page).first().waitFor();
+};
+const playUntil = async (pages, goal) => {
+  while (!(await goal.isVisible())) {
+    for (const p of pages) {
+      const ready = p.getByRole('button', { name: /^Ready for round/ });
+      if (await goal.isVisible()) return;
+      if (await ready.isVisible()) {
+        await ready.click();
+        await ready.waitFor({ state: 'hidden' });
+      } else if (await p.getByRole('button', { name: /^Deck/ }).and(p.locator(':enabled')).count()) {
+        await takeTurn(p);
+        await p.waitForTimeout(60);
+      }
+    }
+    await pages[0].waitForTimeout(20);
+  }
+};
 const SCENES = {
+  online: async (page) => page.goto('/online'),
+  'online-account': async (page) => {
+    const service = await signIn(page);
+    service.state = { state: 'reserved', request_id: 'r' };
+    await page.goto('/online');
+    await page.getByRole('button', { name: 'Accept' }).waitFor({ timeout: 40_000 });
+  },
+  'online-lobby': async (page) => {
+    await guest(page, await table(page, { rules: "Aunt Janet's Rules" }));
+    await page.getByLabel('Who plays seat 3').selectOption('Warden');
+    await page.getByText('Ben').waitFor();
+  },
+  'online-lobby-guest': async (page) => {
+    const code = await table(await guest0(page));
+    await page.goto(`/rooms/${code}`);
+    await page.getByLabel('Your name').fill('Ben');
+    await page.getByRole('button', { name: 'Take a seat' }).click();
+    await page.getByText('(you)').waitFor();
+  },
+  'online-join': async (page) => page.goto(`/rooms/${await table(await guest0(page))}`),
+  'online-play': async (page) => {
+    await guest(page, await table(page, { rules: "Aunt Janet's Rules", seats: 7 }));
+    await dealt(page);
+    await page.waitForTimeout(3000);
+  },
+  'online-dropped': async (page) => {
+    const other = await guest(page, await table(page, { seats: 2 }));
+    await page.getByRole('button', { name: 'Deal the first round' }).click();
+    await hand(page).first().waitFor();
+    const deck = page.getByRole('button', { name: /^Deck/ }).and(page.locator(':enabled'));
+    if (await deck.count()) await takeTurn(page);
+    await other.context().close();
+    await page.getByText(/lost their connection/).waitFor();
+  },
+  'online-watch': async (page) => {
+    const host = await guest0(page);
+    const code = await table(host);
+    await dealt(host);
+    await page.goto(`/rooms/${code}`);
+    await page.getByRole('button', { name: 'Just watch' }).click();
+    await page.getByText('You are watching.').waitFor();
+  },
+  'online-between': async (page) => {
+    const other = await guest(page, await table(page, { seats: 2 }));
+    await page.getByRole('button', { name: 'Deal the first round' }).click();
+    await playUntil([page, other], page.getByRole('button', { name: /^Ready for round 2/ }));
+  },
+  'online-over': async (page) => {
+    const other = await guest(page, await table(page, { seats: 2 }));
+    await page.getByRole('button', { name: 'Deal the first round' }).click();
+    await playUntil([page, other], page.getByRole('link', { name: 'Watch the replay' }));
+  },
+  'online-elsewhere': async (page) => {
+    const code = await table(page);
+    await page.getByText('(you)').waitFor();
+    const second = await page.context().newPage();
+    await second.goto(`/rooms/${code}`);
+    await page.getByText(/open somewhere else/).waitFor();
+  },
   home: async (page) => page.goto('/'),
   setup: async (page) => page.goto('/play'),
   'janet7-draw': async (page) => openSave(page, janet),
@@ -108,7 +212,19 @@ const SCREENS = [
   { name: 'phone', engine: webkit, width: 390, height: 844, scale: 2, touch: true, themes: ['light'] },
   { name: 'desktop', engine: chromium, width: 1440, height: 900, scale: 1, touch: false, themes: ['light', 'dark'] },
 ];
-const FULL_PAGE = ['home', 'setup', 'rules', 'simulator', 'replay', 'replay-one', 'gallery'];
+const FULL_PAGE = [
+  'online',
+  'online-account',
+  'online-lobby',
+  'online-lobby-guest',
+  'home',
+  'setup',
+  'rules',
+  'simulator',
+  'replay',
+  'replay-one',
+  'gallery',
+];
 
 let failed = false;
 for (const { name, engine, width, height, scale, touch, themes } of SCREENS) {

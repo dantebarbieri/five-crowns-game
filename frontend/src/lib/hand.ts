@@ -1,4 +1,4 @@
-import type { CardCode, Layout, Meld } from '@/types';
+import type { Arrangement, CardCode, Layout, Meld } from '@/types';
 import { compareCards, meldName, type SortOrder } from '@/lib/cards';
 
 /** A card in the hand. `key` is local to this screen and tells copies apart. */
@@ -20,18 +20,20 @@ export type Hand = HandGroup[];
 
 export const LOOSE = 'loose';
 
-export function handFromCards(cards: CardCode[]): Hand {
+export const handFromCards = (cards: CardCode[]): Hand => handFromArrangement({ groups: [], loose: cards });
+
+/** Rebuild a hand from what `splitHand` gave. */
+export function handFromArrangement({ groups, loose }: Arrangement): Hand {
   const seen = new Map<string, number>();
+  const keyed = (cards: CardCode[]) =>
+    cards.map((card) => {
+      const copy = (seen.get(card) ?? 0) + 1;
+      seen.set(card, copy);
+      return { key: `${card}#${copy}`, card };
+    });
   return [
-    {
-      id: LOOSE,
-      label: null,
-      cards: cards.map((card) => {
-        const copy = (seen.get(card) ?? 0) + 1;
-        seen.set(card, copy);
-        return { key: `${card}#${copy}`, card };
-      }),
-    },
+    ...groups.map((cards, i) => ({ id: `group-${i}`, label: 'Your group', cards: keyed(cards) })),
+    { id: LOOSE, label: null, cards: keyed(loose) },
   ];
 }
 
@@ -62,7 +64,7 @@ export function removeCard(hand: Hand, key: string): Hand {
 }
 
 /** The hand as the engine wants it: loose cards, and the player's groups. */
-export function splitHand(hand: Hand): { loose: CardCode[]; groups: CardCode[][] } {
+export function splitHand(hand: Hand): Arrangement {
   const codes = (g: HandGroup) => g.cards.map((c) => c.card);
   return {
     loose: hand.filter((g) => g.id === LOOSE).flatMap(codes),

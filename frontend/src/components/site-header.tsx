@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Moon, Sun } from 'lucide-react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
@@ -31,6 +31,8 @@ function ThemeToggle() {
 }
 
 export function SiteHeader() {
+  const { pathname } = useLocation();
+  const online = pathname === '/online' || pathname.startsWith('/rooms/');
   return (
     <header className="border-b bg-card">
       <div className="mx-auto flex h-13 max-w-6xl items-center gap-1 px-3 sm:px-6">
@@ -46,7 +48,9 @@ export function SiteHeader() {
               className={({ isActive }) =>
                 cn(
                   'rounded-md px-2 py-2 text-sm font-medium sm:px-3',
-                  isActive ? 'bg-accent text-accent-foreground' : 'text-muted-foreground hover:text-foreground',
+                  isActive || (online && to === '/play')
+                    ? 'bg-accent text-accent-foreground'
+                    : 'text-muted-foreground hover:text-foreground',
                 )
               }
             >

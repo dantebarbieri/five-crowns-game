@@ -40,8 +40,14 @@ export function useMatch() {
       await client.resync();
       return true;
     } catch (error) {
-      const { accountErrorMessage } = await import('@danteb/accounts-client');
-      setProblem(accountErrorMessage(error));
+      const { accountErrorMessage, AccountsError } = await import('@danteb/accounts-client');
+      const refused = error instanceof AccountsError && error.code === 'forbidden';
+      const rated = (body as { rated?: boolean } | undefined)?.rated;
+      setProblem(
+        refused && rated
+          ? 'This account cannot play rated games. They need a saved account in good standing.'
+          : accountErrorMessage(error),
+      );
       return false;
     } finally {
       setBusy(false);
@@ -106,13 +112,14 @@ export function MatchBar() {
 /** Ask to be seated with strangers. Only shown when accounts are on. */
 export function FindMatch() {
   const { meta } = useOnline();
-  const { account } = useAccount();
+  const { account, client } = useAccount();
   const { state, busy, problem, send } = useMatch();
   const pools = meta?.accounts?.pools ?? [];
   const [rules, setRules] = useState('standard');
   const [kind, setKind] = useState<'casual' | 'rated'>('casual');
   const pool = pools.find((p) => p.rules === rules);
   if (!meta?.accounts || pools.length === 0) return null;
+  const unsaved = kind === 'rated' && account !== null && account.kind !== 'full';
   const back = state.state === 'playing' ? roomPath(state.url) : null;
   return (
     <section aria-labelledby="find-match" className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
@@ -149,26 +156,37 @@ export function FindMatch() {
               : 'Casual games do not change your rating.'}{' '}
             Tables seat four, or fewer if nobody else turns up within a minute.
           </p>
-          {problem && (
+          {unsaved && (
+            <p role="status" className="text-sm font-medium">
+              Rated games need a saved account, and yours is not saved yet.
+            </p>
+          )}
+          {problem && !unsaved && (
             <p role="alert" className="text-sm text-destructive">
               {problem}
             </p>
           )}
-          <Button
-            disabled={busy || !account || state.state !== 'none' || !pool}
-            onClick={() =>
-              pool &&
-              void send('queue', 'POST', {
-                game: 'fivecrowns',
-                variant: rules,
-                pool: pool[kind],
-                rated: kind === 'rated',
-                rules_version: meta.accounts!.rules_version,
-              })
-            }
-          >
-            Find players
-          </Button>
+          {unsaved && client ? (
+            <Button asChild>
+              <a href={client.loginUrl('upgrade')}>Save account</a>
+            </Button>
+          ) : (
+            <Button
+              disabled={busy || !account || state.state !== 'none' || !pool}
+              onClick={() =>
+                pool &&
+                void send('queue', 'POST', {
+                  game: 'fivecrowns',
+                  variant: rules,
+                  pool: pool[kind],
+                  rated: kind === 'rated',
+                  rules_version: meta.accounts!.rules_version,
+                })
+              }
+            >
+              Find players
+            </Button>
+          )}
           {!account && <p className="text-sm">Connect your account at the top of the page first.</p>}
         </>
       )}

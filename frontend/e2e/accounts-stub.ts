@@ -1,22 +1,24 @@
 import type { Page } from '@playwright/test';
 
 const ACCOUNTS = 'https://accounts.test';
-const FRAME = `<script>
+const frame = (kind: string) => `<script>
 addEventListener('message', ({ data, origin, source }) => {
   if (data?.type !== 'token') return;
   source.postMessage({ protocol: data.protocol, id: data.id, type: 'token', result: {
     access_token: 'token-' + data.scope, expires_at: Date.now() / 1000 + 3600,
-    account: { id: '00000000-0000-4000-8000-000000000001', name: 'Robin', kind: 'full', flag: 'US' },
+    account: { id: '00000000-0000-4000-8000-000000000001', name: 'Robin', kind: '${kind}', flag: 'US' },
   } }, origin);
 });
 </script>`;
 
 /** Stands in for the accounts service; the game server behind the page is real. */
-export async function signIn(page: Page) {
+export async function signIn(page: Page, kind: 'full' | 'guest' = 'full') {
   const service = {
     state: { state: 'none' } as Record<string, unknown>,
     queued: null as unknown,
     saved: [] as unknown[],
+    /** Turn players away from the queue. */
+    refuse: false,
     /** While false, the accounts service cannot be reached. */
     up: true,
   };
@@ -44,9 +46,12 @@ export async function signIn(page: Page) {
     };
     if (!service.up) return route.abort();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    if (pathname === '/frame') return route.fulfill({ contentType: 'text/html', body: FRAME });
+    if (pathname === '/frame') return route.fulfill({ contentType: 'text/html', body: frame(kind) });
     if (pathname === '/v1/events') return route.fulfill({ headers, contentType: 'text/event-stream', body: ':\n\n' });
     if (pathname === '/v1/me/games') return route.fulfill({ headers, json: { games: [] } });
+    if (pathname === '/v1/matchmaking/queue' && service.refuse) {
+      return route.fulfill({ status: 403, headers, json: { error: 'forbidden' } });
+    }
     if (pathname === '/v1/matchmaking/queue') {
       service.queued = request.method() === 'POST' ? request.postDataJSON() : null;
       service.state = { state: service.queued ? 'queued' : 'none' };

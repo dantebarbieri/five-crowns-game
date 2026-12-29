@@ -3,7 +3,7 @@ import { engraved as S } from '../suits.mjs'
 
 const T = {
   spades: { bg: '#11131F', lo: '#232842', ink: '#EEF1FB', a: '#AEB7D6', b: '#5D6890', c: '#F2C879', k: '#11131F' },
-  hearts: { bg: '#861A3E', lo: '#A02B50', ink: '#FFE0D8', a: '#FF9C8E', b: '#E4576A', c: '#FFE8C4', k: '#45091F' },
+  hearts: { bg: '#8C1B41', lo: '#A62D55', ink: '#FFE0D8', a: '#FF9C8E', b: '#E4576A', c: '#FFE8C4', k: '#45091F' },
   diamonds: { bg: '#2A68BE', lo: '#3F7ED2', ink: '#FFFFFF', a: '#A6DBFF', b: '#133F83', c: '#FFE09A', k: '#0A2350' },
   clubs: { bg: '#6CB98B', lo: '#84C79D', ink: '#06291D', a: '#0E5239', b: '#267A57', c: '#FFF3CF', k: '#06291D' },
   stars: { bg: '#FFD978', lo: '#FFE7A6', ink: '#4F2405', a: '#B9560E', b: '#EA8C2C', c: '#FFF8E4', k: '#4F2405' },
@@ -183,7 +183,7 @@ export default {
     const t = T[s], num = typeof r === 'number', ink = wild ? DARK[s] : t.ink
     const lit = { ...t, lo: '#F6E3A8', ink: DARK[s], b: '#C99A35' }
     return R(0, 0, W, H, t.bg) + twinkle(t) + C(154, 192, wild ? (num ? 150 : 104) : 92, wild ? MOON : num ? t.bg : t.lo) + (num ? (wild ? `<g transform="matrix(.9 0 0 .9 23 19)">${number(s, r, lit)}</g>` : number(s, r, t)) : animals[s + r](t)) +
-      (wild ? R(0, 0, 68, H, MOON) + R(66, 0, 5, H, GILT) + edge(s, 9, t.bg) + rot(-90, 34, 240, text('night', 'WILD', 34, 224, 32, ink, { mid: 1 })) + P(starPath(8, 11, 5, 34, 156) + starPath(8, 11, 5, 34, 324), GILT) : edge(s, 9, s === 'clubs' ? t.a : t.b)) +
+      (wild ? R(0, 0, 68, H, MOON) + R(66, 0, 5, H, GILT) + edge(s, 9, t.bg) + rot(-90, 37, 193, text('night', 'WILD', 37, 181, 24, ink, { mid: 1 })) + P(starPath(8, 11, 5, 37, 258), GILT) : edge(s, 9, s === 'clubs' ? t.a : t.b)) +
       text('night', `${r}`, 39, 18, r === 'Q' ? 50 : 56, ink, { max: 50, mid: 1 }) + sym(s, 39, 109, 50, ink)
   },
   jokerCompact: () => R(0, 0, W, H, MOON) + `<rect x="11" y="11" width="228" height="328" rx="10" fill="none" stroke="${GILT}" stroke-width="22"/>` + five(125, 175, 92, FIVE),

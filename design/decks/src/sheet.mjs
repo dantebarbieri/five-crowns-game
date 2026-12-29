@@ -7,7 +7,7 @@ export const base = `*{box-sizing:border-box}body{margin:0;font:14px/1.4 system-
 const row = (d) => [['spades', 'K'], ['hearts', 'Q'], ['stars', 'J'], ['diamonds', 7]].map(([s, r]) => d.face(s, r)).concat(d.face('clubs', 5, { wild: 1 }), d.joker(), d.back())
 const hand = (d) => { const a = [[3, 'spades'], [4, 'spades'], [5, 'spades', 1], ['K', 'spades'], [6, 'hearts'], [7, 'hearts'], ['Q', 'hearts']], b = [['O'], [7, 'diamonds'], [8, 'diamonds'], [5, 'clubs', 1], [9, 'clubs'], [10, 'stars'], ['J', 'stars']]
   return [a, b].map((x) => `<div class="hand">${x.map(([r, s, w]) => svg(r === 'O' ? d.joker() : d.face(s, r, { wild: w }), 96)).join('')}</div>`).join('') }
-if (process.argv[1].endsWith('sheet.mjs')) {
+if (process.argv[1].endsWith('/sheet.mjs')) {
   const [, , out, ...ids] = process.argv
   let h = `<style>${base}.c{background:#e9e6df;padding:12px;width:1500px;border-bottom:6px solid #fff}.r{display:flex;gap:10px;margin:8px 0;align-items:flex-end}.t{width:390px;padding:14px 10px;background:#22443a}.t.l{background:#d9d3c4}.hand{display:flex;margin-bottom:-50px}.hand:last-child{margin:0}.hand .card{margin-right:-50px}h2{margin:0}</style>`
   for (const id of ids) {

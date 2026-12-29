@@ -90,7 +90,7 @@ export default {
   symbol: (s, x, y, z) => sym(s, x, y, z, T[s].ink),
   face(s, r, { wild } = {}) {
     const t = wild ? wildTheme(s) : T[s]
-    return R(0, 0, W, H, t.bg) + (wild ? ladder(12) : edge(s, 9, t.mid)) + text('flags', `${r}`, 41, 16, r === 'Q' ? 56 : 60, t.fg, { max: 47, mid: 1 }) + sym(s, 41, 106, 48, t.fg) +
+    return R(0, 0, W, H, t.bg) + (wild ? at(8, 0, 1, edge(s, 9, t.mid)) + ladder(8) : edge(s, 9, t.mid)) + text('flags', `${r}`, 41, 16, r === 'Q' ? 56 : 60, t.fg, { max: 47, mid: 1 }) + sym(s, 41, 106, 48, t.fg) +
       (typeof r === 'number' ? number(s, r, t) : crowns[s + r](t)) + (wild ? text('flags', 'WILD', 200, 16, 30, t.fg, { mid: 1 }) : '')
   },
   compact(s, r, { wild } = {}) {

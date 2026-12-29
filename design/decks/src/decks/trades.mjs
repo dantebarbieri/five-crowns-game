@@ -3,7 +3,7 @@ import { chunky as S } from '../suits.mjs'
 
 const T = {
   spades: { bg: '#3B4868', lo: '#4D5C80', ink: '#FFFFFF', a: '#8C9CC4', d: '#1B2233' }, hearts: { bg: '#FF9D8E', lo: '#FFB6A9', ink: '#5E0617', a: '#CF3340', d: '#5E0617' },
-  diamonds: { bg: '#D3EBFF', lo: '#EEF8FF', ink: '#0C3684', a: '#3E86E8', d: '#0B2A63' }, clubs: { bg: '#1D774D', lo: '#2C8A5D', ink: '#FFFFFF', a: '#7FD6A2', d: '#052A1B' }, stars: { bg: '#FFDA5E', lo: '#FFE894', ink: '#4C2E00', a: '#E07B1C', d: '#4C2E00' },
+  diamonds: { bg: '#DDF0FF', lo: '#F6FBFF', ink: '#0C3684', a: '#3E86E8', d: '#0B2A63' }, clubs: { bg: '#1D774D', lo: '#2C8A5D', ink: '#FFFFFF', a: '#7FD6A2', d: '#052A1B' }, stars: { bg: '#FFC93F', lo: '#FFDB7A', ink: '#4C2E00', a: '#E07B1C', d: '#4C2E00' },
 }
 const DARK = { spades: '#1B2233', hearts: '#A3152B', diamonds: '#0F439F', clubs: '#0B5A38', stars: '#7A4600' }
 const FIVE = ['#1B2233', '#D8343F', '#2F7BE0', '#1F8A57', '#F2AE1C']
@@ -169,7 +169,7 @@ const stripes = () => { const d = ['', '', '', '', '']; for (let i = 0; i < 26; 
 
 export default {
   id: 'trades', font: 'trades', name: 'Five Trades', idea: 'Fifteen people at work in five trades, and number cards that count what they make.',
-  grounds: Object.fromEntries(SUITS.map((s) => [s, [T[s].bg, T[s].ink]])), wildInk: (s) => [DARK[s], '#fff'], wares,
+  grounds: Object.fromEntries(SUITS.map((s) => [s, [T[s].bg, T[s].ink]])), wildInk: (s) => [DARK[s], '#FFFFFF'], wares,
   symbol: (s, x, y, z) => sym(s, x, y, z, DARK[s]),
   face(s, r, { wild } = {}) {
     const t = T[s], num = typeof r === 'number', ink = wild ? '#fff' : t.ink

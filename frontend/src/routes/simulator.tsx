@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Minus, Pause, Play, Plus, Square } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
-import { Levels } from '@/components/levels';
+import { BotOptions, Levels } from '@/components/levels';
 import { Button } from '@/components/ui/button';
 import { Choice, Input, NativeSelect } from '@/components/ui/field';
 import { randomSeed, ruleSet, ruleSets } from '@/lib/engine';
-import { compared, level, skill } from '@/lib/ratings';
+import { caveat, compared, skill } from '@/lib/ratings';
 import { setReplay } from '@/lib/saves';
 import { cn } from '@/lib/utils';
 import { LISTED, Simulation, type Progress } from '@/lib/simulation';
@@ -212,6 +212,7 @@ function BotGuide({ bots, rules, speeds }: { bots: StrategyInfo[]; rules: string
               <summary className="cursor-pointer p-4">
                 <span className="font-display text-xl font-bold">{bot.name}</span>
                 <span className="ml-2 text-sm font-medium">{skill(bot.name, rules)}</span>
+                {caveat(bot.name) && <span className="mt-1 block text-sm">{caveat(bot.name)}</span>}
                 <span className="mt-1 block text-sm">{bot.summary}</span>
                 {speed && (
                   <span className="mt-1 block text-sm text-muted-foreground tabular-nums">
@@ -224,7 +225,14 @@ function BotGuide({ bots, rules, speeds }: { bots: StrategyInfo[]; rules: string
                 {[
                   ...rules.flatMap((id) => {
                     const info = ruleSet(id).strategies.find((s) => s.name === bot.name);
-                    return info ? [[`Strength, ${ruleSet(id).name}`, `${skill(bot.name, id)}. ${compared(info)}`]] : [];
+                    return info
+                      ? [
+                          [
+                            `Strength, ${ruleSet(id).name}`,
+                            [`${skill(bot.name, id)}.`, compared(info), caveat(bot.name)].join(' '),
+                          ],
+                        ]
+                      : [];
                   }),
                   ['Drawing', bot.drawing],
                   ['Discarding', bot.discarding],
@@ -347,11 +355,7 @@ export default function SimulatorRoute() {
                   value={bot}
                   onChange={(e) => setBots(lineup.map((b, at) => (at === i ? e.target.value : b)))}
                 >
-                  {roster.map((s) => (
-                    <option key={s.name} value={s.name}>
-                      {s.name}, {level(s.name, chosen)}
-                    </option>
-                  ))}
+                  <BotOptions bots={roster} rules={chosen} />
                 </NativeSelect>
                 {lineup.length > 2 && (
                   <Button
@@ -400,7 +404,7 @@ export default function SimulatorRoute() {
             />
           </label>
           {!busy && (
-            <Button size="lg" disabled={!valid || timing} onClick={start}>
+            <Button size="lg" data-focus-home disabled={!valid || timing} onClick={start}>
               <Play aria-hidden /> Run
             </Button>
           )}
@@ -408,6 +412,7 @@ export default function SimulatorRoute() {
             <>
               <Button
                 size="lg"
+                data-focus-home
                 onClick={() => {
                   simulation.current?.control(status === 'paused' ? 'resume' : 'pause');
                   setStatus(status === 'paused' ? 'running' : 'paused');

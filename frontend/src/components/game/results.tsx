@@ -17,7 +17,7 @@ export function RoundResults({ view }: { view: GameView }) {
     .sort((a, b) => a.result.points - b.result.points);
   return (
     <div className="space-y-3 text-felt-foreground">
-      <h2 className="font-display text-2xl font-bold">
+      <h2 className="font-display text-2xl font-bold outline-none" tabIndex={-1} data-focus-home>
         {view.phase === 'game_over'
           ? `${listNames(view.winners.map((w) => view.player_names[w]))} ${view.winners.length > 1 ? 'share the win' : 'wins'}`
           : `Round ${view.round + 1} is over`}

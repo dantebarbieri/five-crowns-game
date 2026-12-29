@@ -48,6 +48,21 @@ export function skill(bot: string, rules: string | string[]): string {
   return level(bot, rules);
 }
 
+/** What one rating cannot say. See the table sizes in docs/calibration.md. */
+export const caveat = (bot: string): string | null =>
+  bot === 'Purist' ? 'Much stronger with two or three players.' : null;
+
+/** Bots under their level, weakest first, for a picker. */
+export function byLevel(bots: StrategyInfo[], rules: string | string[]): [string, StrategyInfo[]][] {
+  const strength = (s: StrategyInfo) => infosOf(s.name, rules).reduce((sum, info) => sum + (info.rating ?? 0), 0);
+  const groups = new Map<string, StrategyInfo[]>();
+  for (const bot of [...bots].sort((a, b) => strength(a) - strength(b))) {
+    const name = level(bot.name, rules);
+    groups.set(name, [...(groups.get(name) ?? []), bot]);
+  }
+  return [...groups];
+}
+
 /** What to expect from a bot, as a share of games out of ten. */
 export function compared({ name, rating }: StrategyInfo): string {
   if (rating === null) return 'Wins fewer than 1 game in 100, too few to rate.';

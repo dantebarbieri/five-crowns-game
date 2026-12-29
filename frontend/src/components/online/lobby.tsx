@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Armchair, Bot, Check, Crown, Share2, User, UserX } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { Levels } from '@/components/levels';
+import { BotOptions, Levels } from '@/components/levels';
 import { Button } from '@/components/ui/button';
 import { Choice, NativeSelect } from '@/components/ui/field';
 import { ruleSet, ruleSets } from '@/lib/engine';
-import { level, skill } from '@/lib/ratings';
+import { caveat, skill } from '@/lib/ratings';
 import { RULES_TEXT } from '@/lib/rules-text';
 import type { ClientMessage, RoomState } from '@/lib/server';
 
@@ -68,6 +68,7 @@ function Seats({ room, you, host, send }: LobbyProps & { host: boolean }) {
               {type.kind === 'Bot' && (
                 <p className="text-sm text-muted-foreground">
                   {type.strategy} bot. {skill(type.strategy, room.rules)}
+                  {caveat(type.strategy) && `. ${caveat(type.strategy)}`}
                 </p>
               )}
               {human && (slot === room.creator || !player.connected) && (
@@ -95,13 +96,7 @@ function Seats({ room, you, host, send }: LobbyProps & { host: boolean }) {
                 }
               >
                 <option value="">Open seat</option>
-                <optgroup label="Bots">
-                  {bots.map((s) => (
-                    <option key={s.name} value={s.name}>
-                      {s.name}, {level(s.name, room.rules)}
-                    </option>
-                  ))}
-                </optgroup>
+                <BotOptions bots={bots} rules={room.rules} />
               </NativeSelect>
             )}
             {!human && !fixed && (type.kind === 'Empty' || host || you === null) && (

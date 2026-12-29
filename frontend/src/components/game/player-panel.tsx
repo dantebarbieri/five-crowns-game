@@ -206,7 +206,14 @@ export function PlayerPanel({
           mine && 'bg-black/25 font-semibold',
         )}
       >
-        <p aria-live="polite">{coach ?? status}</p>
+        <p
+          aria-live="polite"
+          className="outline-none"
+          tabIndex={laid ? -1 : undefined}
+          data-focus-home={laid ? '' : undefined}
+        >
+          {coach ?? status}
+        </p>
         {offer && (
           <Button
             size="sm"

@@ -7,6 +7,7 @@ import { PwaUpdatePrompt } from '@/components/pwa-update-prompt';
 import { SiteFooter, SiteHeader } from '@/components/site-header';
 import { OnlineProvider, useAccount } from '@/lib/accounts';
 import { errorText, loadEngine } from '@/lib/engine';
+import { keepFocus } from '@/lib/keep-focus';
 import { claim, flush } from '@/lib/local-history';
 import HomeRoute from '@/routes/home';
 import { GameRoute, PlayRoute } from '@/routes/play';
@@ -115,6 +116,7 @@ function NotFound() {
 
 export function App() {
   const [ready, setReady] = useState(false);
+  useEffect(keepFocus, []);
   const [problem, setProblem] = useState<string | null>(null);
   useEffect(() => {
     loadEngine().then(

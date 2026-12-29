@@ -293,7 +293,7 @@ export const PlayingCard = memo(function PlayingCard({
         <svg
           viewBox="0 0 16 16"
           aria-hidden
-          className="absolute -top-2.5 left-[34%] !h-5 !w-5 rounded-full bg-[#f0bd4e] shadow"
+          className="absolute -top-2.5 left-[34%] !h-5 !w-5 rounded-full bg-[#f0bd4e]"
         >
           <path
             d="M4 8.3 7 11.2 12.2 5.2"

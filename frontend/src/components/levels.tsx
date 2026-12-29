@@ -1,6 +1,17 @@
-import { aheadOfGreedy, LEVELS } from '@/lib/ratings';
+import { aheadOfGreedy, byLevel, LEVELS } from '@/lib/ratings';
+import type { StrategyInfo } from '@/types';
 
 const share = (rating: number) => Math.round(aheadOfGreedy(rating) * 100);
+
+/** Choices for a picker. The level is the heading, so a closed picker shows only the name. */
+export const BotOptions = ({ bots, rules }: { bots: StrategyInfo[]; rules: string | string[] }) =>
+  byLevel(bots, rules).map(([level, group]) => (
+    <optgroup key={level} label={level}>
+      {group.map((s) => (
+        <option key={s.name}>{s.name}</option>
+      ))}
+    </optgroup>
+  ));
 
 /** What the difficulty labels stand for, folded away until someone asks. */
 export function Levels() {

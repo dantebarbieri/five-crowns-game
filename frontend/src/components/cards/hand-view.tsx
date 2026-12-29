@@ -146,7 +146,7 @@ export function HandView({
       role="group"
       aria-label={label}
       tabIndex={-1}
-      data-hand
+      data-focus-home={readOnly ? undefined : ''}
     >
       <p className="sr-only" aria-live="polite">
         {spoken}

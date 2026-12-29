@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { GameBoard } from '@/components/game/game-board';
 import { GameOptions } from '@/components/game/game-options';
 import { PlayTabs } from '@/components/online/play-tabs';
-import { Levels } from '@/components/levels';
+import { BotOptions, Levels } from '@/components/levels';
 import { ImportSave } from '@/components/import-save';
 import { Button } from '@/components/ui/button';
 import { Choice, Input, NativeSelect } from '@/components/ui/field';
@@ -13,7 +13,7 @@ import { deleteGame, exportGame, getGame, listGames, newGameId, setReplay, store
 import { useSettings } from '@/lib/settings';
 import { useAccount, useOnline } from '@/lib/accounts';
 import { enqueue, flush, submissionFor } from '@/lib/local-history';
-import { level, skill } from '@/lib/ratings';
+import { caveat, skill } from '@/lib/ratings';
 import { RULES_TEXT } from '@/lib/rules-text';
 import type { Seat } from '@/types';
 
@@ -211,13 +211,7 @@ export function PlayRoute() {
                           onChange={(e) => setSeat(i, { strategy: e.target.value || null })}
                         >
                           <option value="">Person</option>
-                          <optgroup label="Bots">
-                            {rules.strategies.map((s) => (
-                              <option key={s.name} value={s.name}>
-                                {s.name}, {level(s.name, rules.id)}
-                              </option>
-                            ))}
-                          </optgroup>
+                          <BotOptions bots={rules.strategies} rules={rules.id} />
                         </NativeSelect>
                       </div>
                       <Button
@@ -233,7 +227,7 @@ export function PlayRoute() {
                     {info && (
                       <p className="mt-1.5 pl-7 text-sm text-muted-foreground">
                         <span className="font-medium text-foreground">{skill(info.name, rules.id)}.</span>{' '}
-                        {info.summary}
+                        {caveat(info.name)} {info.summary}
                       </p>
                     )}
                   </li>

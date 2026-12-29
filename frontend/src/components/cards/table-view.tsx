@@ -13,6 +13,7 @@ import {
   seatOrder,
   type TableEvent,
 } from '@/lib/table';
+import { useSoftDisabled } from '@/lib/keep-focus';
 import { useTableSize, type TableSize } from '@/lib/table-size';
 import { cn } from '@/lib/utils';
 import { PlayingCard } from './playing-card';
@@ -74,6 +75,7 @@ export function Pile({
   pictureMs?: number;
 }) {
   const top = cards.at(-1);
+  const soft = useSoftDisabled(!target || !onPick);
   if (top === undefined) {
     return (
       <div
@@ -89,15 +91,15 @@ export function Pile({
   return (
     <button
       type="button"
-      onClick={onPick}
-      disabled={!target || !onPick}
+      onClick={soft.inert ? undefined : onPick}
+      {...soft.props}
       aria-label={`${label}: ${cardName(top, wildRank)}, ${cards.length} ${cards.length === 1 ? 'card' : 'cards'}`}
       className="relative block rounded-md outline-none focus-visible:ring-4 focus-visible:ring-[#9fd8ff] enabled:cursor-pointer enabled:transition-transform enabled:hover:-translate-y-1 motion-reduce:enabled:hover:translate-y-0"
     >
       {cards.length > 1 && (
         <span
           aria-hidden
-          className="absolute inset-0 translate-x-[3px] translate-y-[3px] rounded-md bg-[#d9d2bd] shadow"
+          className="absolute inset-0 translate-x-[3px] translate-y-[3px] rounded-md bg-[#d9d2bd] shadow-[0_1px_0_rgb(0_0_0/0.3)]"
         />
       )}
       <PlayingCard
@@ -126,21 +128,22 @@ export function Deck({
   target?: boolean;
   onPick?: () => void;
 }) {
+  const soft = useSoftDisabled(!target || !onPick);
   return (
     <button
       type="button"
-      onClick={onPick}
-      disabled={!target || !onPick}
+      onClick={soft.inert ? undefined : onPick}
+      {...soft.props}
       aria-label={`Deck, ${count} cards left`}
       className="relative block rounded-md outline-none focus-visible:ring-4 focus-visible:ring-[#9fd8ff] enabled:cursor-pointer"
     >
       <span
         aria-hidden
-        className="absolute inset-0 translate-x-[5px] translate-y-[5px] rounded-md bg-[#d9d2bd] shadow"
+        className="absolute inset-0 translate-x-[5px] translate-y-[5px] rounded-md bg-[#d9d2bd] shadow-[0_1px_0_rgb(0_0_0/0.3)]"
       />
       <span
         aria-hidden
-        className="absolute inset-0 translate-x-[2.5px] translate-y-[2.5px] rounded-md bg-[#efe9d6] shadow"
+        className="absolute inset-0 translate-x-[2.5px] translate-y-[2.5px] rounded-md bg-[#efe9d6] shadow-[0_1px_0_rgb(0_0_0/0.3)]"
       />
       <PlayingCard card={null} width={width} target={target} decorative />
     </button>

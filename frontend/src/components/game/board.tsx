@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ListOrdered, ScrollText, Settings2 } from 'lucide-react';
 import { LaidMelds, TableView, WildBadge } from '@/components/cards/table-view';
 import { Button } from '@/components/ui/button';
@@ -103,14 +103,6 @@ export function Board({
     discardFrom.current = null;
   }, [view]);
 
-  // A button that is gone after a move would send the keyboard back to the top of the page.
-  const wasInside = useRef(false);
-  useEffect(() => {
-    if (wasInside.current && document.activeElement === document.body) {
-      root.current?.querySelector<HTMLElement>('[data-hand]')?.focus({ preventScroll: true });
-    }
-  }, [view]);
-
   const act = (action: PlayerAction, key?: string) => {
     if (key) {
       const at = [...(root.current?.querySelectorAll('.hand-card') ?? [])];
@@ -138,15 +130,7 @@ export function Board({
   const [table, size] = useTableSize(view, fill);
 
   return (
-    <div
-      ref={root}
-      className="flex flex-1 flex-col gap-2 bg-felt p-2 sm:gap-4 sm:p-5"
-      onFocus={() => (wasInside.current = true)}
-      onBlur={(e) => {
-        // Nothing to go to means the focused control vanished, not that someone left.
-        if (e.relatedTarget) wasInside.current = root.current?.contains(e.relatedTarget) ?? false;
-      }}
-    >
+    <div ref={root} className="flex flex-1 flex-col gap-2 bg-felt p-2 sm:gap-4 sm:p-5">
       <header className="flex flex-wrap items-center gap-1.5 text-felt-foreground">
         <p className="font-display text-base whitespace-nowrap">
           Round {view.round + 1}

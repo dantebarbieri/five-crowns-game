@@ -231,6 +231,7 @@ fn everyone_else_gets_exactly_one_more_turn() {
             let melds = melds_after(&game, discard);
             game.apply(PlayerAction::GoOut { discard, melds }).unwrap();
             assert_eq!(game.view(None).laid[0].player, goer);
+            assert!(game.view(None).round_went_out.is_empty());
 
             for step in 1..players {
                 assert_eq!(game.current_player(), Some((goer + step) % players));
@@ -245,6 +246,7 @@ fn everyone_else_gets_exactly_one_more_turn() {
                 .unwrap();
             }
             assert_eq!(game.phase(), Phase::RoundOver);
+            assert_eq!(game.view(None).round_went_out, [Some(goer)]);
             let results = game.view(None).results.unwrap();
             assert_eq!(results[goer].points, 0);
             for (player, result) in results.iter().enumerate() {

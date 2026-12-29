@@ -126,6 +126,8 @@ pub struct GameView {
     pub totals: Vec<u32>,
     /// Points per finished round, per player.
     pub round_points: Vec<Vec<u32>>,
+    /// Who went out in each finished round. `None` if the lap limit closed it.
+    pub round_went_out: Vec<Option<usize>>,
     /// Everyone's hands from the round just scored.
     pub results: Option<Vec<PlayerResult>>,
     pub closed_by_lap_limit: bool,
@@ -607,6 +609,7 @@ impl Game {
                 .iter()
                 .map(|r| r.results.iter().map(|p| p.points).collect())
                 .collect(),
+            round_went_out: self.finished.iter().map(|r| r.went_out).collect(),
             results: scored.then(|| round.history.results.clone()),
             closed_by_lap_limit: round.history.closed_by_lap_limit,
             winners: self.winners(),

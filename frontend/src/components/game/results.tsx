@@ -64,6 +64,7 @@ export function RoundResults({ view }: { view: GameView }) {
 /** Points per round and running totals. Lowest total wins. */
 export function ScoreSheet({ view }: { view: GameView }) {
   const best = Math.min(...view.totals);
+  const dot = <span aria-hidden className="mr-1 inline-block size-1.5 rounded-full bg-current align-middle" />;
   return (
     <div className="overflow-x-auto">
       <table className="w-full table-fixed text-sm tabular-nums">
@@ -92,6 +93,12 @@ export function ScoreSheet({ view }: { view: GameView }) {
               </th>
               {points.map((p, i) => (
                 <td key={i} className={cn('px-0.5 py-1 text-right sm:px-2', p === 0 && 'font-semibold text-primary')}>
+                  {view.round_went_out?.[round] === i && (
+                    <>
+                      {dot}
+                      <span className="sr-only">Went out, </span>
+                    </>
+                  )}
                   {p}
                 </td>
               ))}
@@ -114,6 +121,11 @@ export function ScoreSheet({ view }: { view: GameView }) {
           </tr>
         </tfoot>
       </table>
+      {view.round_went_out?.some((player) => player !== null) && (
+        <p aria-hidden className="mt-1.5 text-xs text-muted-foreground">
+          <span className="text-primary">{dot}</span>Went out first
+        </p>
+      )}
     </div>
   );
 }

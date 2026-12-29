@@ -357,17 +357,19 @@ accepts on a first deploy.
 All art is original SVG in `frontend/src/decks`. Nothing is copied from
 the publisher.
 
-- **Five decks** to choose from, in the game's options and in the gallery: Five Trades, which
-  everyone starts with, Nocturne, Lamplight, Regalia and Original. `five-crowns.deck` in local
-  storage holds the choice, so it belongs to the device, and at an online table everyone sees
-  their own. A name it does not know counts as Five Trades.
+- **Six decks** to choose from, in the game's options and in the gallery: Five Trades, which
+  everyone starts with, Nocturne, Lamplight, Hill Town, Regalia and Original.
+  `five-crowns.deck` in local storage holds the choice, so it belongs to the device, and at an
+  online table everyone sees their own. A name it does not know counts as Five Trades.
 - **A deck is one lazy chunk** that exports a `Deck` (`decks/deck.ts`). The page waits for the
   saved one before it draws a card, so the wrong deck never shows. The picker loads the rest
   for its previews, and the service worker keeps all of them for use offline. Everything that
   shows a suit or the color of a card asks `useDeck()`.
-- **Four decks are SVG text** in a box of 250 by 350, made with `decks/draw.ts` and turned into
+- **Five decks are SVG text** in a box of 250 by 350, made with `decks/draw.ts` and turned into
   components by `decks/drawn.tsx`. Their ranks are outlines, so no font loads for them; the
-  fonts and the sketches behind the decks are in `design/decks`.
+  fonts and the sketches behind the decks are in `design/decks`. Lamplight and Hill Town are one
+  town (`decks/town.ts`) with the same face cards. They differ in their number cards and in the
+  color of their backs.
 - **Suits** differ in shape as well as color, in every deck.
 - **Wilds** get other paper, a crown under the suit and the word WILD in every deck. In
   Original that is gold paper with a five-color edge and a WILD ribbon down the edge. All of it stays clear of the pips, so they can be counted,

@@ -19,14 +19,13 @@ import {
   polar,
   times,
   edge,
-  five,
   W,
   H,
   SUITS,
 } from './draw';
 import { drawn } from './drawn';
 import { glyphs } from './glyphs-night';
-import type { DrawnDeck, Rank } from './draw';
+import type { DrawnDeck } from './draw';
 import type { Suit } from '@/types';
 
 /** Slender, with an engraved cut in the middle. */

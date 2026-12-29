@@ -1,13 +1,14 @@
 import { useSyncExternalStore } from 'react';
 import type { Deck } from './deck';
 
-export type DeckId = 'trades' | 'nocturne' | 'lamplight' | 'regalia' | 'original';
+export type DeckId = 'trades' | 'nocturne' | 'lamplight' | 'hilltown' | 'regalia' | 'original';
 
 /** In the order they are offered. The first is for anyone who has not chosen. */
 export const DECKS: { id: DeckId; name: string; load: () => Promise<{ deck: Deck }> }[] = [
   { id: 'trades', name: 'Five Trades', load: () => import('./trades') },
   { id: 'nocturne', name: 'Nocturne', load: () => import('./nocturne') },
   { id: 'lamplight', name: 'Lamplight', load: () => import('./lamplight') },
+  { id: 'hilltown', name: 'Hill Town', load: () => import('./hilltown') },
   { id: 'regalia', name: 'Regalia', load: () => import('./regalia') },
   { id: 'original', name: 'Original', load: () => import('./original') },
 ];

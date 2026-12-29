@@ -16,7 +16,7 @@ const SIZES = [
   [568, 320],
 ];
 const browser = await chromium.launch();
-for (const deck of ['trades', 'nocturne', 'lamplight', 'regalia', 'original']) {
+for (const deck of ['trades', 'nocturne', 'lamplight', 'hilltown', 'regalia', 'original']) {
   for (const colorScheme of ['light', 'dark']) {
     for (const scene of ['janet7-last', 'janet7-last-loose']) {
       if (!only.test(`${deck}-${colorScheme}-${scene}`)) continue;

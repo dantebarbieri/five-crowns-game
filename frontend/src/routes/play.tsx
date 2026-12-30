@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { Bot, Download, Minus, Play, Plus, Trash2, User } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { GameBoard } from '@/components/game/game-board';
@@ -12,7 +12,7 @@ import { errorText, LocalGame, ruleSet, ruleSets } from '@/lib/engine';
 import { deleteGame, exportGame, getGame, listGames, newGameId, setReplay, storeGame } from '@/lib/saves';
 import { useSettings } from '@/lib/settings';
 import { useAccount, useOnline } from '@/lib/accounts';
-import { enqueue, flush, submissionFor } from '@/lib/local-history';
+import { enqueue, flush, isWaiting, submissionFor, subscribe } from '@/lib/local-history';
 import { caveat, skill } from '@/lib/ratings';
 import { RULES_TEXT } from '@/lib/rules-text';
 import type { Seat } from '@/types';
@@ -269,6 +269,18 @@ export function PlayRoute() {
   );
 }
 
+/** Says so when a finished game cannot reach its player's history yet. */
+function WaitingNote({ id }: { id: string }) {
+  const { status } = useAccount();
+  const waits = useSyncExternalStore(subscribe, () => isWaiting(id));
+  if (!waits || status === 'ready' || status === 'connecting') return null;
+  return (
+    <p role="status" className="basis-full text-sm text-felt-foreground">
+      This game is waiting to be added to your history. It will be sent when your account connects.
+    </p>
+  );
+}
+
 export function GameRoute() {
   const { id = '' } = useParams();
   const navigate = useNavigate();
@@ -354,6 +366,7 @@ export function GameRoute() {
         }
         ending={
           <div className="flex flex-wrap gap-2 pb-2">
+            <WaitingNote id={id} />
             <Button size="lg" className="bg-[#f0bd4e] font-semibold text-[#3a2500] hover:bg-[#f7cd6d]" onClick={again}>
               Play again
             </Button>

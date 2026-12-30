@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { loadEngine, LocalGame } from '@/lib/engine';
-import { claim, enqueue, flush, submissionFor, waiting } from '@/lib/local-history';
+import { enqueue, flush, isWaiting, remember, settle, submissionFor, unclaimed, waiting } from '@/lib/local-history';
 import { newGameId } from '@/lib/saves';
 
 beforeAll(() => loadEngine(readFileSync(path.resolve(import.meta.dirname, '../../pkg/five_crowns_wasm_bg.wasm'))));
@@ -57,7 +57,7 @@ test('a game waits until the server takes it', async () => {
   expect(waiting()).toHaveLength(0);
 });
 
-test('a game finished before the account connects is claimed when it does', async () => {
+test('a game finished before any account was known is only sent once someone claims it', async () => {
   const fetch = vi.fn().mockImplementation(async () => new Response('{}'));
   vi.stubGlobal('fetch', fetch);
   const text = finished();
@@ -65,24 +65,48 @@ test('a game finished before the account connects is claimed when it does', asyn
 
   enqueue(game(), null);
   await flush(ROBIN.id, async () => 'token');
+  remember(ROBIN);
+  await flush(ROBIN.id, async () => 'token', true);
   expect(fetch).not.toHaveBeenCalled();
-  claim(ROBIN);
+  expect(unclaimed()).toBe(1);
+  settle(ROBIN.id);
   await flush(ROBIN.id, async () => 'token');
   expect(fetch).toHaveBeenCalledTimes(1);
   expect(waiting()).toHaveLength(0);
 
   // Robin plays offline later, then someone else signs in here: it stays Robin's.
   enqueue(game(), null);
-  claim(ANNA);
+  expect(unclaimed()).toBe(0);
+  remember(ANNA);
+  settle(ANNA.id);
   await flush(ANNA.id, async () => 'token');
   expect(waiting().map((w) => w.owner)).toEqual([ROBIN.id]);
 });
 
-test('guests have no history', () => {
+test('guests have no history, but leave the games that wait for an account', async () => {
   const submission = submissionFor(newGameId(), finished(), 0, 60_000)!;
   enqueue(submission, GUEST);
   expect(waiting()).toHaveLength(0);
   enqueue(submission, null);
-  claim(GUEST);
+  remember(GUEST);
+  expect(unclaimed()).toBe(1);
+  expect(isWaiting(submission.client_game_id)).toBe(false);
+  settle(null);
+  expect(waiting()).toHaveLength(0);
+});
+
+test('connecting again sends at once what was put off', async () => {
+  const fetch = vi.fn().mockImplementation(async () => new Response('{}'));
+  vi.stubGlobal('fetch', fetch);
+  enqueue(submissionFor(newGameId(), finished(), 0, 60_000)!, ROBIN);
+
+  // The connection comes back while a try without one is still under way.
+  let fail = (_: null) => {};
+  const failing = flush(ROBIN.id, () => new Promise<null>((resolve) => (fail = resolve)));
+  await flush(ROBIN.id, async () => 'token', true);
+  expect(fetch).not.toHaveBeenCalled();
+  fail(null);
+  await failing;
+  expect(fetch).toHaveBeenCalledTimes(1);
   expect(waiting()).toHaveLength(0);
 });

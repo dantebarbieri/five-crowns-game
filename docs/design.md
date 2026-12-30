@@ -336,7 +336,10 @@ The game ID is `fivecrowns`. Pools always match the room's rule set:
 | Aunt Janet's Rules | `fivecrowns:janet-ffa` | `fivecrowns:janet-casual` |
 
 A finished game against bots in the browser is sent to the player's history if they have a
-full account. The server replays it and refuses it if any move was illegal.
+full account. The server replays it and refuses it if any move was illegal. Until it is
+taken it waits in the browser, for the account that was connected here last. If there is
+none, somebody else may have played it, so the next full account is asked. Every new connection sends what waits, and the end
+of the game says so when it has to wait.
 
 ### Deployment
 
@@ -451,7 +454,7 @@ online game under each rule set, and one drops out and returns. Another test sen
 state three times and cuts the connection while cards are moving and being dragged.
 A whole game is played by keyboard alone, and every page is checked for contrast in both
 themes and for fit with text at 200%. A stand-in for the accounts
-service covers matchmaking and history in Chromium; the server's own tests use the accounts
+service covers matchmaking and history; the server's own tests use the accounts
 crate's test double. `node scripts/shots.mjs` retakes the review screenshots.
 
 `e2e/audit.ts` measures a page for things that overlap, stick out, are cut off, too small to

@@ -1,9 +1,9 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './accounts-stub';
+import { audit } from './audit';
 import { BOTS, deal, hand, prepare, takeTurn, YOU } from './helpers';
 
-test('a signed-in player is matched and taken to the table', async ({ page, request, browserName }) => {
-  test.skip(browserName === 'webkit', 'WebKit connects accounts in a popup');
+test('a signed-in player is matched and taken to the table', async ({ page, request }) => {
   const service = await signIn(page);
   const { room_code } = await (
     await request.post('/api/rooms', { data: { player_name: 'Sam', num_players: 2, rules: 'aunt_janet' } })
@@ -34,8 +34,7 @@ test('a signed-in player is matched and taken to the table', async ({ page, requ
   await expect(page.getByText('(you)')).toBeVisible();
 });
 
-test('a guest learns that rated games need a saved account before trying one', async ({ page, browserName }) => {
-  test.skip(browserName === 'webkit', 'WebKit connects accounts in a popup');
+test('a guest learns that rated games need a saved account before trying one', async ({ page }) => {
   const service = await signIn(page, 'guest');
   await page.goto('/online');
   const match = page.getByRole('region', { name: 'Find a match' });
@@ -51,8 +50,7 @@ test('a guest learns that rated games need a saved account before trying one', a
   await expect(page.getByText('Looking for players…')).toBeVisible();
 });
 
-test('a refused rated game says why', async ({ page, browserName }) => {
-  test.skip(browserName === 'webkit', 'WebKit connects accounts in a popup');
+test('a refused rated game says why', async ({ page }) => {
   const service = await signIn(page);
   service.refuse = true;
   await page.goto('/online');
@@ -62,27 +60,57 @@ test('a refused rated game says why', async ({ page, browserName }) => {
   await expect(match.getByRole('alert')).toContainText('They need a saved account');
 });
 
+async function finish(page: Page) {
+  const again = page.getByRole('button', { name: 'Play again' });
+  while (!(await again.isVisible())) {
+    const next = page.getByRole('button', { name: /^Deal round/ });
+    if (await next.isVisible()) await next.click();
+    else if (await hand(page).count()) await takeTurn(page);
+  }
+}
+
 for (const late of [false, true]) {
   const when = late ? ' even if it ends before the account connects' : '';
-  test(`a finished game against a bot goes to the account’s history${when}`, async ({ page, browserName }) => {
-    test.skip(browserName === 'webkit', 'WebKit connects accounts in a popup');
+  test(`a finished game against a bot goes to the account’s history${when}`, async ({ page }) => {
     test.setTimeout(120_000);
     const service = await signIn(page);
     service.up = !late;
     await prepare(page, 'standard', [YOU, BOTS[0]]);
     await deal(page);
-    const again = page.getByRole('button', { name: 'Play again' });
-    while (!(await again.isVisible())) {
-      const next = page.getByRole('button', { name: /^Deal round/ });
-      if (await next.isVisible()) await next.click();
-      else if (await hand(page).count()) await takeTurn(page);
-    }
+    await finish(page);
     if (late) {
       expect(service.saved).toHaveLength(0);
       service.up = true;
       await page.goto('/');
+      const ask = page.getByText('Add the game finished here to your history?');
+      await expect(ask).toBeVisible();
+      expect(service.saved).toHaveLength(0);
+      await page.getByRole('button', { name: 'Add', exact: true }).click();
+      await expect(ask).toHaveCount(0);
     }
     await expect.poll(() => service.saved.length).toBe(1);
     expect(service.saved[0]).toMatchObject({ schema: 1, human_seat: 0, record: { rules: 'standard' } });
   });
 }
+
+test('a game that ends after the connection was lost is sent once it is back', async ({ page }) => {
+  test.setTimeout(120_000);
+  const service = await signIn(page);
+  service.seconds = 100;
+  await page.goto('/online');
+  await expect(page.getByText('Robin')).toBeVisible();
+  await prepare(page, 'standard', [YOU, BOTS[0]]);
+  await deal(page);
+  service.up = false;
+  await finish(page);
+  const note = page.getByText('This game is waiting to be added to your history.');
+  await expect(note).toBeVisible();
+  await note.scrollIntoViewIfNeeded();
+  expect((await page.evaluate(audit)).filter((f) => f.what.includes('This game is waiting'))).toEqual([]);
+  expect(service.saved).toHaveLength(0);
+
+  service.up = true;
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect.poll(() => service.saved.length).toBe(1);
+  await expect(note).toHaveCount(0);
+});

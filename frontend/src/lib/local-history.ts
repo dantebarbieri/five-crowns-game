@@ -56,13 +56,24 @@ export function waiting(): Waiting[] {
   }
 }
 
+const listeners = new Set<() => void>();
+
+export function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
 function store(list: Waiting[]) {
   try {
     localStorage.setItem(KEY, JSON.stringify(list.slice(-MAX_WAITING)));
   } catch {
     // Storage is full: the game itself matters more than its history entry.
   }
+  listeners.forEach((listener) => listener());
 }
+
+/** Whether a game has yet to reach the history of an account known in this browser. */
+export const isWaiting = (id: string) => waiting().some((w) => w.submission.client_game_id === id && w.owner !== null);
 
 interface Player {
   id: string;
@@ -70,9 +81,9 @@ interface Player {
 }
 
 /**
- * Keep a finished game for its player's history. If no account has connected
- * yet, it belongs to whoever was signed in here last, or else to the next
- * account that connects. Guests have no history.
+ * Keep a finished game for its player's history. If no account is connected, it
+ * belongs to whoever was signed in here last. If that is nobody, the next account
+ * is asked, as somebody else may have played it. Guests have no history.
  */
 export function enqueue(submission: Submission, player: Player | null): void {
   if (player && player.kind !== 'full') return;
@@ -82,16 +93,22 @@ export function enqueue(submission: Submission, player: Player | null): void {
   store([...list, { submission, owner, tries: 0, next: 0 }]);
 }
 
-/** An account has connected, which settles whose the unclaimed games are. */
-export function claim(player: Player): void {
-  const full = player.kind === 'full';
+/** Remember who plays here, for games that end while no account is connected. */
+export function remember(player: Player): void {
   try {
-    if (full) localStorage.setItem(OWNER_KEY, player.id);
+    if (player.kind === 'full') localStorage.setItem(OWNER_KEY, player.id);
     else localStorage.removeItem(OWNER_KEY);
   } catch {
-    // Without it, games played before connecting wait for the next account.
+    // Without it, those games ask whose they are.
   }
-  store(waiting().flatMap((w) => (w.owner ? [w] : full ? [{ ...w, owner: player.id }] : [])));
+}
+
+/** How many games ended here before anyone was known to play. */
+export const unclaimed = () => waiting().filter((w) => w.owner === null).length;
+
+/** Give the unclaimed games to an account, or drop them. */
+export function settle(owner: string | null): void {
+  store(waiting().flatMap((w) => (w.owner ? [w] : owner ? [{ ...w, owner }] : [])));
 }
 
 /** Whether the server is done with a submission, whatever it decided. */
@@ -111,13 +128,21 @@ async function deliver(submission: Submission, getToken: (force?: boolean) => Pr
 }
 
 let running = false;
+let again: (() => Promise<void>) | null = null;
 
-/** Send everything of this account's that is due, one at a time. */
-export async function flush(owner: string, getToken: (force?: boolean) => Promise<string | null>): Promise<void> {
-  if (running) return;
+/** Send this account's games one at a time: those that are due, or all of them once it has just connected. */
+export async function flush(
+  owner: string,
+  getToken: (force?: boolean) => Promise<string | null>,
+  all = false,
+): Promise<void> {
+  if (running) {
+    if (all) again = () => flush(owner, getToken, true);
+    return;
+  }
   running = true;
   try {
-    for (const { submission } of waiting().filter((w) => w.owner === owner && w.next <= Date.now())) {
+    for (const { submission } of waiting().filter((w) => w.owner === owner && (all || w.next <= Date.now()))) {
       const id = submission.client_game_id;
       const done = await deliver(submission, getToken).catch(() => false);
       store(
@@ -131,4 +156,7 @@ export async function flush(owner: string, getToken: (force?: boolean) => Promis
   } finally {
     running = false;
   }
+  const next = again;
+  again = null;
+  await next?.();
 }

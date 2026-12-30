@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { test, type Page } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { best_turn, initSync, LocalGame } from '../pkg/five_crowns_wasm.js';
 
 export interface TestSeat {
@@ -27,8 +27,11 @@ export async function prepare(page: Page, rules: string, seats: TestSeat[], sett
 
 export async function deal(page: Page) {
   await page.goto('/play');
-  await page.getByRole('button', { name: 'Deal the first round' }).click();
-  await page.waitForURL(/\/play\/.+/);
+  // The account bar can push the button away from under the first click.
+  await expect(async () => {
+    await page.getByRole('button', { name: 'Deal the first round' }).click({ timeout: 5000 });
+    await page.waitForURL(/\/play\/.+/, { timeout: 5000 });
+  }).toPass();
 }
 
 export const DECKS = ['trades', 'nocturne', 'lamplight', 'hilltown', 'regalia', 'original'];

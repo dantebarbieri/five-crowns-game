@@ -1,11 +1,15 @@
 import type { Page } from '@playwright/test';
 
 const ACCOUNTS = 'https://accounts.test';
-const frame = (kind: string) => `<script>
-addEventListener('message', ({ data, origin, source }) => {
+const frame = (kind: string, seconds: number) => `<script>
+addEventListener('message', async ({ data, origin, source }) => {
   if (data?.type !== 'token') return;
-  source.postMessage({ protocol: data.protocol, id: data.id, type: 'token', result: {
-    access_token: 'token-' + data.scope, expires_at: Date.now() / 1000 + 3600,
+  const reply = { protocol: data.protocol, id: data.id };
+  if (!(await fetch('/session').catch(() => null))) {
+    return source.postMessage({ ...reply, type: 'error', code: 'unavailable' }, origin);
+  }
+  source.postMessage({ ...reply, type: 'token', result: {
+    access_token: 'token-' + data.scope, expires_at: Date.now() / 1000 + ${seconds},
     account: { id: '00000000-0000-4000-8000-000000000001', name: 'Robin', kind: '${kind}', flag: 'US' },
   } }, origin);
 });
@@ -21,6 +25,8 @@ export async function signIn(page: Page, kind: 'full' | 'guest' = 'full') {
     refuse: false,
     /** While false, the accounts service cannot be reached. */
     up: true,
+    /** How long an access token lasts. The page asks for a new one two minutes before. */
+    seconds: 3600,
   };
   await page.route('**/api/meta', async (route) => {
     const meta = await (await route.fetch()).json();
@@ -46,7 +52,7 @@ export async function signIn(page: Page, kind: 'full' | 'guest' = 'full') {
     };
     if (!service.up) return route.abort();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    if (pathname === '/frame') return route.fulfill({ contentType: 'text/html', body: frame(kind) });
+    if (pathname === '/frame') return route.fulfill({ contentType: 'text/html', body: frame(kind, service.seconds) });
     if (pathname === '/v1/events') return route.fulfill({ headers, contentType: 'text/event-stream', body: ':\n\n' });
     if (pathname === '/v1/me/games') return route.fulfill({ headers, json: { games: [] } });
     if (pathname === '/v1/matchmaking/queue' && service.refuse) {

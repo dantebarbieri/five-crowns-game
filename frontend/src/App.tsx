@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Link, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Bars } from '@/components/bars';
 import { AccountBar } from '@/components/online/account-bar';
+import { HistoryPrompt } from '@/components/online/history-prompt';
 import { MatchBar } from '@/components/online/match';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { PwaUpdatePrompt } from '@/components/pwa-update-prompt';
@@ -10,7 +11,7 @@ import { loadSavedDeck } from '@/decks';
 import { OnlineProvider, useAccount } from '@/lib/accounts';
 import { errorText, loadEngine } from '@/lib/engine';
 import { keepFocus } from '@/lib/keep-focus';
-import { claim, flush } from '@/lib/local-history';
+import { flush, remember, waiting } from '@/lib/local-history';
 import HomeRoute from '@/routes/home';
 import { GameRoute, PlayRoute } from '@/routes/play';
 
@@ -85,15 +86,21 @@ function Page() {
 
 /** Sends finished games to the account's history whenever that may work. */
 function HistorySender() {
-  const { account, getToken } = useAccount();
+  const { account, status, getToken } = useAccount();
   const { id, kind } = account ?? {};
+  const ready = status === 'ready';
   useEffect(() => {
-    if (!id || !kind) return;
-    claim({ id, kind });
-    if (kind !== 'full') return;
-    const send = () => void flush(id, getToken);
+    if (!ready || !id || !kind) return;
+    remember({ id, kind });
+    if (kind === 'full') void flush(id, getToken, true);
+  }, [ready, id, kind, getToken]);
+  useEffect(() => {
+    // Without a connection, asking for a token is what brings it back.
+    const send = () => {
+      if (kind === 'full' && id) void flush(id, getToken);
+      else if (!id && waiting().length) void getToken();
+    };
     const seen = () => document.visibilityState === 'visible' && send();
-    send();
     window.addEventListener('online', send);
     document.addEventListener('visibilitychange', seen);
     return () => {
@@ -168,6 +175,7 @@ export function App() {
           <HistorySender />
           <Bars>
             <MatchBar />
+            <HistoryPrompt />
             <PwaUpdatePrompt />
           </Bars>
         </BrowserRouter>

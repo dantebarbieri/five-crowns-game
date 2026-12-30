@@ -83,8 +83,8 @@ export function tracker(label: string) {
 export const openDeck = (page: Page) => page.getByRole('button', { name: /^Deck/, disabled: false });
 
 /** Take one full turn the way the hints suggest. */
-export async function takeTurn(page: Page) {
-  await page.getByRole('button', { name: /^Deck/ }).click();
+export async function takeTurn(page: Page, from = /^Deck/) {
+  await page.getByRole('button', { name: from, disabled: false }).first().click();
   // Online, the card arrives a moment later.
   const finish = page.getByRole('button', { name: /^(Discard$|Discard the|Lay down$|Go out$)/ }).first();
   await finish.waitFor();

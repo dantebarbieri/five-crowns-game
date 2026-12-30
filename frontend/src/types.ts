@@ -50,6 +50,15 @@ export interface Arrangement {
 }
 
 /** One player's view of a game, as `GameView` in the engine. */
+/** A last turn that drew from a discard pile, had it drawn from the deck. */
+export interface WhatIf {
+  player: number;
+  took: CardCode;
+  points: number;
+  /** The best hand with the deck's card. Null if the deck was empty. */
+  instead: (PlayerResult & { card: CardCode; discard: CardCode }) | null;
+}
+
 export interface GameView {
   rules: string;
   viewer: number | null;
@@ -79,6 +88,8 @@ export interface GameView {
   /** Who went out in each finished round. Missing from a server older than this page. */
   round_went_out?: (number | null)[];
   results: PlayerResult[] | null;
+  /** Left out when there are none, and by a server older than this page. */
+  what_ifs?: WhatIf[];
   closed_by_lap_limit: boolean;
   winners: number[];
 }

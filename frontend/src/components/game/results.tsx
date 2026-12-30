@@ -3,10 +3,33 @@ import { MeldCards } from '@/components/cards/table-view';
 import { PlayingCard } from '@/components/cards/playing-card';
 import { meldName, rankLabel } from '@/lib/cards';
 import { cn } from '@/lib/utils';
-import type { GameView } from '@/types';
+import type { GameView, PlayerResult } from '@/types';
 
 function listNames(names: string[]): string {
   return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}
+
+export function ScoredHand({ result, wildRank }: { result: PlayerResult; wildRank: number }) {
+  return (
+    <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+      {result.melds.map((meld, i) => (
+        <figure key={i}>
+          <MeldCards cards={meld.cards} wildRank={wildRank} width={40} />
+          <figcaption className="font-display mt-0.5 text-sm text-felt-muted">{meldName(meld)}</figcaption>
+        </figure>
+      ))}
+      {result.leftover.length > 0 && (
+        <figure>
+          <div className="flex flex-wrap gap-1 rounded-md outline-2 outline-offset-2 outline-dashed outline-[#e8a196]">
+            {result.leftover.map((card, i) => (
+              <PlayingCard key={i} card={card} wildRank={wildRank} width={36} />
+            ))}
+          </div>
+          <figcaption className="font-display mt-1 text-sm text-felt-muted">Left over</figcaption>
+        </figure>
+      )}
+    </div>
+  );
 }
 
 /** Everyone's hand from the round just scored. */
@@ -36,24 +59,7 @@ export function RoundResults({ view }: { view: GameView }) {
                 {result.points === 0 ? '0 points' : `+${result.points} points`}
               </span>
             </p>
-            <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-              {result.melds.map((meld, i) => (
-                <figure key={i}>
-                  <MeldCards cards={meld.cards} wildRank={view.wild_rank} width={40} />
-                  <figcaption className="font-display mt-0.5 text-sm text-felt-muted">{meldName(meld)}</figcaption>
-                </figure>
-              ))}
-              {result.leftover.length > 0 && (
-                <figure>
-                  <div className="flex flex-wrap gap-1 rounded-md outline-2 outline-offset-2 outline-dashed outline-[#e8a196]">
-                    {result.leftover.map((card, i) => (
-                      <PlayingCard key={i} card={card} wildRank={view.wild_rank} width={36} />
-                    ))}
-                  </div>
-                  <figcaption className="font-display mt-1 text-sm text-felt-muted">Left over</figcaption>
-                </figure>
-              )}
-            </div>
+            <ScoredHand result={result} wildRank={view.wild_rank} />
           </li>
         ))}
       </ul>

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNo
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Board } from '@/components/game/board';
 import { GameOptions } from '@/components/game/game-options';
+import { WhatIfButton } from '@/components/game/what-if';
 import { Clock } from '@/components/online/clock';
 import { Lobby } from '@/components/online/lobby';
 import { roomPath, useMatch } from '@/components/online/match';
@@ -192,11 +193,13 @@ function Between({
   you,
   game,
   onReady,
+  whatIf,
 }: {
   room: RoomState;
   you: number | null;
   game: OnlineGame;
   onReady: () => void;
+  whatIf: ReactNode;
 }) {
   const waiting = room.players.filter(
     (p) => p.player_type.kind === 'Human' && p.connected && !p.away && !p.forfeited && !game.ready.includes(p.slot),
@@ -205,11 +208,12 @@ function Between({
   return (
     <NextBand>
       {!ready && (
-        <Button size="lg" className={`${GOLD} max-sm:w-full`} onClick={onReady}>
+        <Button size="lg" className={`${GOLD} px-3 whitespace-normal max-sm:grow max-sm:basis-44 sm:px-6`} onClick={onReady}>
           Ready for round {game.view.round + 2}: {rankName(game.view.wild_rank + 1)}s wild
         </Button>
       )}
-      <p className="flex-1 px-1 text-sm" role="status">
+      {whatIf}
+      <p className="flex-1 px-1 text-sm max-sm:basis-2/3" role="status">
         {ready && waiting.length > 0
           ? `Waiting for ${names(waiting.map((p) => p.name))}.`
           : ready
@@ -354,6 +358,9 @@ function Seated({ code, session, onLost }: { code: string; session: string; onLo
   const current = room.players[view.current_player];
   const gone = playing && view.current_player !== you && current.player_type.kind === 'Human' && !current.connected;
   const host = you !== null && you === room.creator;
+  const people = room.players.flatMap((p) => (p.player_type.kind === 'Human' && !p.forfeited ? [p.slot] : []));
+  const asked = you !== null && !!view.what_ifs?.some((w) => w.player === you) && people.includes(you);
+  const whatIf = asked && <WhatIfButton view={view} people={people} me={you} instant={settings.speed === 'instant'} />;
   return (
     <main className="flex min-h-[calc(100dvh-var(--bars))] flex-col bg-felt pt-(--inset-top) pb-[max(0px,var(--inset-bottom)-var(--bars))]">
       <h1 className="sr-only">Five Crowns, table {code}</h1>
@@ -388,7 +395,7 @@ function Seated({ code, session, onLost }: { code: string; session: string; onLo
         }
         noHand={<p className="py-6 text-center text-sm text-felt-foreground">{current.name} is playing.</p>}
         between={
-          <Between room={room} you={you} game={game} onReady={() => send({ type: 'Ready', round: view.round })} />
+          <Between room={room} you={you} game={game} onReady={() => send({ type: 'Ready', round: view.round })} whatIf={whatIf} />
         }
         ending={
           <div className="flex flex-wrap items-center gap-2 pb-2">
@@ -397,6 +404,7 @@ function Seated({ code, session, onLost }: { code: string; session: string; onLo
                 Play again
               </Button>
             )}
+            {whatIf}
             {room.last_replay_ref && (
               <Button size="lg" variant="secondary" asChild>
                 <Link to={`/replay/${room.last_replay_ref}`}>Watch the replay</Link>

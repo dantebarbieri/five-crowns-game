@@ -14,6 +14,7 @@ use crate::rules::{Rules, rules_by_id};
 use crate::seed::GameSeed;
 use crate::solver::deadwood_after_discard;
 use crate::strategy::{DrawSource, Drawn, LaidHand, PublicTurn, Strategy, StrategyView};
+use crate::what_if::{WhatIf, what_ifs};
 
 /// Revision of the engine's observable behavior. Bump it whenever an old action
 /// log would replay to a different state.
@@ -130,6 +131,9 @@ pub struct GameView {
     pub round_went_out: Vec<Option<usize>>,
     /// Everyone's hands from the round just scored.
     pub results: Option<Vec<PlayerResult>>,
+    /// For everyone who drew from a discard pile last, once the round is over.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub what_ifs: Vec<WhatIf>,
     pub closed_by_lap_limit: bool,
     pub winners: Vec<usize>,
 }
@@ -611,6 +615,11 @@ impl Game {
                 .collect(),
             round_went_out: self.finished.iter().map(|r| r.went_out).collect(),
             results: scored.then(|| round.history.results.clone()),
+            what_ifs: if scored {
+                what_ifs(&round.history, self.rules.as_ref())
+            } else {
+                Vec::new()
+            },
             closed_by_lap_limit: round.history.closed_by_lap_limit,
             winners: self.winners(),
         }

@@ -9,7 +9,7 @@ use five_crowns_core::game::{Phase, PlayerAction};
 use five_crowns_server::limits;
 use five_crowns_server::lobby::Lobby;
 use five_crowns_server::messages::PlayerSlotType;
-use five_crowns_server::room::{Role, RoomPhase, STALE, Tick};
+use five_crowns_server::room::{Role, Room, RoomPhase, STALE, Tick};
 use five_crowns_server::{AppStateInner, ws};
 use serde_json::json;
 
@@ -212,7 +212,13 @@ async fn a_turn_that_runs_out_draws_and_discards_the_drawn_card() {
     }
     let mut g = room.lock().await;
     g.players[0].conn = Some(1);
-    let hand = g.game.as_ref().unwrap().view(Some(0)).hand;
+    // Sorted, since the card drawn may be a second copy of one in the hand.
+    let hand = |g: &Room| {
+        let mut hand = g.game.as_ref().unwrap().view(Some(0)).hand.unwrap();
+        hand.sort();
+        hand
+    };
+    let held = hand(&g);
     assert!(matches!(g.tick(), Ok(Tick::Wait(_))), "not yet");
     g.step_start -= Duration::from_secs(61);
     let (before, by_hand) = (g.action_log.len(), g.human_actions);
@@ -221,7 +227,7 @@ async fn a_turn_that_runs_out_draws_and_discards_the_drawn_card() {
     assert_eq!(done.len(), 2, "one turn, not the next as well");
     assert_eq!(done[0], PlayerAction::DrawFromDeck);
     assert!(matches!(done[1], PlayerAction::Discard { .. }));
-    assert_eq!(g.game.as_ref().unwrap().view(Some(0)).hand, hand);
+    assert_eq!(hand(&g), held);
     assert!(!g.players[0].away, "still here, only slow");
     assert_eq!(g.human_actions, by_hand);
 }

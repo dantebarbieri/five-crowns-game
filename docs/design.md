@@ -54,6 +54,12 @@ and online rooms.
   games, so nobody can search for the shuffle that dealt their hand. It drives only shuffles. Each bot decision gets its own
   generator from the seed, action number and seat, so a resumed game continues
   identically. `GameHistory::verify` replays a history and compares every card.
+- **"What if I had drawn from the deck?"** (`what_if.rs`) is answered for everyone whose
+  last draw of a round came from a discard pile. It gives the card that was on the deck
+  then and the best hand they could have made with it. It says nothing about the turns
+  after that, which could have gone differently. If the deck was empty it says so, since
+  the discards would have been shuffled first. Views hold it only once the round is over,
+  when every hand is on the table, and the next round is dealt from a full new deck.
 - **`ENGINE_REV`** must be raised when an old action log would replay differently.
 
 ### Meld solver

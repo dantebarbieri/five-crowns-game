@@ -301,6 +301,7 @@ fn check(played: &Played, rules: &str, hints: bool) -> usize {
             if !matches!(game.phase(), Phase::RoundOver | Phase::GameOver) {
                 assert_ne!(twin.snapshot(), game.snapshot());
                 hidden += 1;
+                assert!(v["state"].get("what_ifs").is_none());
                 let mut expected: GameView = twin.view(*viewer);
                 if !hints {
                     expected.can_go_out = None;

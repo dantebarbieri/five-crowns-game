@@ -5,7 +5,7 @@ import { beforeEach, expect, test } from 'vitest';
 import { ScorecardGameRoute } from '@/routes/scorecard';
 import { createGame, getScorecard, saveScorecard } from '@/lib/scorecard';
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => localStorage.removeItem('five-crowns.scorecards'));
 
 test('Enter saves a score and moves to the next player', async () => {
   const game = createGame(['Ann', 'Bo']);

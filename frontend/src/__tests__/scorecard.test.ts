@@ -18,7 +18,7 @@ import {
   type ManualGame,
 } from '@/lib/scorecard';
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => localStorage.removeItem('five-crowns.scorecards'));
 
 function fill(game: ManualGame, perRound: number[][]): ManualGame {
   perRound.forEach((row, r) =>

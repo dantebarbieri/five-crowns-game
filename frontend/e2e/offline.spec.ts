@@ -9,6 +9,10 @@ test('the app opens and simulates without a network', async ({ page, context, br
     await navigator.serviceWorker.ready;
   });
   await context.setOffline(true);
+  await page.goto('./scorecard');
+  await expect(page.getByRole('heading', { name: 'Score a table game' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Score a table game' })).toBeVisible();
   await page.goto('./simulator');
   await page.getByLabel(/^Games/).fill('5');
   await page.getByRole('button', { name: 'Run' }).click();

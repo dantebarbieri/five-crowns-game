@@ -37,7 +37,8 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,wasm,png,svg,woff2}'],
         navigateFallback: '/index.html',
         // A party link needs the server anyway, so it always opens the newest version.
-        navigateFallbackDenylist: [/^\/api\//, /^\/party\//],
+        // So does a shared replay, which is not to be kept on the device either.
+        navigateFallbackDenylist: [/^\/api\//, /^\/party\//, /^\/shared\//],
       },
     }),
   ],

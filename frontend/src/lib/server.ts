@@ -52,6 +52,12 @@ export interface ReplayBundle {
   save: { seed: GameSeed; seats: Seat[]; actions: PlayerAction[] };
 }
 
+/** The public copy of one, from someone's link. */
+export interface SharedReplay extends ReplayBundle {
+  /** The seat of whoever made the link. */
+  shared_by: number;
+}
+
 export interface LobbyPlayer {
   slot: number;
   name: string;

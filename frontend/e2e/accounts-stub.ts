@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 
 const ACCOUNTS = 'https://accounts.test';
-const frame = (kind: string, seconds: number) => `<script>
+const frame = (kind: string, seconds: number, token?: string) => `<script>
 addEventListener('message', async ({ data, origin, source }) => {
   if (data?.type !== 'token') return;
   const reply = { protocol: data.protocol, id: data.id };
@@ -9,14 +9,14 @@ addEventListener('message', async ({ data, origin, source }) => {
     return source.postMessage({ ...reply, type: 'error', code: 'unavailable' }, origin);
   }
   source.postMessage({ ...reply, type: 'token', result: {
-    access_token: 'token-' + data.scope, expires_at: Date.now() / 1000 + ${seconds},
+    access_token: ${token ? `'${token}'` : "'token-' + data.scope"}, expires_at: Date.now() / 1000 + ${seconds},
     account: { id: '00000000-0000-4000-8000-000000000001', name: 'Robin', kind: '${kind}', flag: 'US' },
   } }, origin);
 });
 </script>`;
 
 /** Stands in for the accounts service; the game server behind the page is real. */
-export async function signIn(page: Page, kind: 'full' | 'guest' = 'full') {
+export async function signIn(page: Page, kind: 'full' | 'guest' = 'full', token?: string) {
   const service = {
     state: { state: 'none' } as Record<string, unknown>,
     queued: null as unknown,
@@ -52,7 +52,7 @@ export async function signIn(page: Page, kind: 'full' | 'guest' = 'full') {
     };
     if (!service.up) return route.abort();
     if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
-    if (pathname === '/frame') return route.fulfill({ contentType: 'text/html', body: frame(kind, service.seconds) });
+    if (pathname === '/frame') return route.fulfill({ contentType: 'text/html', body: frame(kind, service.seconds, token) });
     if (pathname === '/v1/events') return route.fulfill({ headers, contentType: 'text/event-stream', body: ':\n\n' });
     if (pathname === '/v1/me/games') return route.fulfill({ headers, json: { games: [] } });
     if (pathname === '/v1/matchmaking/queue' && service.refuse) {

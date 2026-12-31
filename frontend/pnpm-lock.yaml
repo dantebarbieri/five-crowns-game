@@ -778,7 +778,7 @@ packages:
     engines: {node: '>=6.9.0'}
 
   '@danteb/accounts-client@file:vendor/danteb-accounts-client-0.2.0.tgz':
-    resolution: {integrity: sha512-XZS1gDC/fQjz8Rz++F+5iZMM5ilUMJz3wztcYBIF22q+0az1puSUY/mX8gOl69Bz8rBFti7hdLg1+Yyfe56Rkg==, tarball: file:vendor/danteb-accounts-client-0.2.0.tgz}
+    resolution: {integrity: sha512-RQoTNJWpr+IR++m9PNqyTfE4r7+lhdarRU3ZvlrDQYWKNu0mseGUA5oBJ77TEtjRZKM1TY4jPKuZpZg9s2V98Q==, tarball: file:vendor/danteb-accounts-client-0.2.0.tgz}
     version: 0.2.0
 
   '@exodus/bytes@1.16.0':

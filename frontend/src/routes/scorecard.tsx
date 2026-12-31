@@ -1,14 +1,16 @@
-import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Crown, Trash2, Undo2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/field';
+import { ScorecardAccount, useDeleteSheet } from '@/components/scorecard-account';
 import {
   clearRound,
   createGame,
   currentRound,
   dealer,
   deleteScorecard,
+  edited,
   getScorecard,
   handSize,
   leaders,
@@ -39,6 +41,7 @@ function when(iso: string): string {
 
 function PastGames() {
   const [games, setGames] = useState(listScorecards);
+  const { remove, problem } = useDeleteSheet();
   if (games.length === 0) return null;
   return (
     <section aria-labelledby="past-sheets" className="space-y-3">
@@ -68,8 +71,8 @@ function PastGames() {
                 size="icon-sm"
                 variant="ghost"
                 aria-label="Delete this score sheet"
-                onClick={() => {
-                  if (!window.confirm('Delete this score sheet?')) return;
+                onClick={async () => {
+                  if (!(await remove(game))) return;
                   deleteScorecard(game.id);
                   setGames(listScorecards());
                 }}
@@ -80,6 +83,11 @@ function PastGames() {
           );
         })}
       </ul>
+      {problem && (
+        <p role="alert" className="text-sm text-destructive">
+          {problem}
+        </p>
+      )}
     </section>
   );
 }
@@ -325,6 +333,17 @@ export function ScorecardGameRoute() {
   const [history, setHistory] = useState<ManualGame[]>([]);
   const [saved, setSaved] = useState(true);
   const [focused, setFocused] = useState<number | null>(null);
+  const { remove, problem } = useDeleteSheet();
+  const latest = useRef(game);
+  latest.current = game;
+  // Account updates are not edits, so they skip the undo list.
+  const store = useCallback((update: (game: ManualGame) => ManualGame) => {
+    if (!latest.current) return;
+    const next = update(latest.current);
+    latest.current = next;
+    setGame(next);
+    setSaved(saveScorecard(next));
+  }, []);
 
   useEffect(() => {
     setGame(getScorecard(id));
@@ -347,6 +366,7 @@ export function ScorecardGameRoute() {
 
   const change = (next: ManualGame) => {
     if (next === game) return;
+    next = edited(next);
     setHistory((h) => [...h.slice(-99), game]);
     setGame(next);
     setSaved(saveScorecard(next));
@@ -354,9 +374,11 @@ export function ScorecardGameRoute() {
   const undo = () => {
     const previous = history.at(-1);
     if (!previous) return;
+    // The account copy is whatever was saved last, not what it was then.
+    const restored = edited({ ...previous, account: game.account });
     setHistory(history.slice(0, -1));
-    setGame(previous);
-    setSaved(saveScorecard(previous));
+    setGame(restored);
+    setSaved(saveScorecard(restored));
   };
 
   const live = currentRound(game);
@@ -393,6 +415,7 @@ export function ScorecardGameRoute() {
       )}
 
       {finished && <FinalStandings game={game} />}
+      <ScorecardAccount game={game} onStore={store} />
 
       {active !== null && (
         <section aria-label="This round" className="space-y-2 rounded-xl border bg-card p-3">
@@ -498,8 +521,8 @@ export function ScorecardGameRoute() {
         </Button>
         <Button
           variant="ghost"
-          onClick={() => {
-            if (!window.confirm('Delete this score sheet?')) return;
+          onClick={async () => {
+            if (!(await remove(game))) return;
             deleteScorecard(game.id);
             navigate('/scorecard');
           }}
@@ -507,6 +530,11 @@ export function ScorecardGameRoute() {
           <Trash2 /> Delete
         </Button>
       </div>
+      {problem && (
+        <p role="alert" className="text-sm text-destructive">
+          {problem}
+        </p>
+      )}
     </main>
   );
 }

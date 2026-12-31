@@ -161,8 +161,7 @@ impl Lobby {
         let mut tokens = Vec::new();
         for (i, (seat, slot_type)) in seats.iter().zip(slots).enumerate() {
             room.players[i] = match &slot_type {
-                PlayerSlotType::Bot { strategy } => PlayerSlot {
-                    name: strategy.clone(),
+                PlayerSlotType::Bot { .. } => PlayerSlot {
                     slot_type,
                     ..room.players[i].clone()
                 },
@@ -177,6 +176,7 @@ impl Lobby {
                 }
             };
         }
+        room.name_bots();
         room.creator = tokens.first().map_or(0, |(_, i)| *i);
         room.queue = Some(QueueInfo {
             request_id: req.request_id,

@@ -40,7 +40,7 @@ use tower_http::cors::CorsLayer;
 
 use five_crowns_core::game::ENGINE_REV;
 use five_crowns_core::rules::{RULES_IDS, rules_by_id};
-use game_accounts::share::{ReplayShare, SHARED_HEADERS, ShareState};
+use game_accounts::share::{ReplayShare, SHARED_HEADERS, ShareList, ShareState};
 use limits::Limiter;
 use lobby::{Lobby, NO_ROOM};
 use messages::{
@@ -97,6 +97,7 @@ pub fn build_app(state: AppState, cors_origin: Option<HeaderValue>) -> Router {
             "/replays/{local_ref}/share",
             get(share_state).post(start_sharing).delete(stop_sharing),
         )
+        .route("/shares", get(my_shares))
         .route("/shared/{token}", get(shared_replay))
         .route(
             "/history/local",
@@ -559,6 +560,24 @@ async fn stop_sharing(
     let stopped = store.stop_sharing_replay(p.local_ref, p.account).await;
     stopped.map_err(share_failed)?;
     share_answer(None)
+}
+
+/// All of the caller's links, for the history page of the accounts site. A 404
+/// tells it that this server cannot share.
+async fn my_shares(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<([(header::HeaderName, &'static str); 1], Json<ShareList>), Refusal> {
+    let accounts = state.lobby.accounts.as_ref().ok_or_else(no_replay)?;
+    let player = request_player(&state, &headers)?.ok_or_else(|| {
+        (
+            StatusCode::UNAUTHORIZED,
+            AuthError::InvalidToken.to_string(),
+        )
+    })?;
+    let shares = accounts.client.store().replay_shares(player.id).await;
+    let headers = [(header::CACHE_CONTROL, "private, no-store")];
+    Ok((headers, Json(shares.map_err(share_failed)?.into())))
 }
 
 /// A replay someone made public. The contract is `docs/replay-links.md` in

@@ -51,6 +51,10 @@ test('a player shares a replay, someone without an account watches it, and the p
     await expect(watcher.locator('meta[name=referrer]')).toHaveAttribute('content', 'no-referrer');
     expect(asked.filter((address) => !address.startsWith(site) && !/^(data|blob):/.test(address))).toEqual([]);
 
+    // The history page of the accounts site finds the same link.
+    const listed = await page.request.get('./api/shares', { headers: { Authorization: `Bearer ${game.token}` } });
+    expect(await listed.json()).toEqual({ shares: { [game.id]: new URL(url).pathname.replace('/fivecrowns', '') } });
+
     // The link outlives the dialog, and can be stopped later.
     await page.reload();
     await page.getByRole('button', { name: 'Share replay' }).click();
@@ -62,6 +66,13 @@ test('a player shares a replay, someone without an account watches it, and the p
     await watcher.reload();
     await expect(heading(watcher, 'This link does not work any more')).toBeVisible();
     expect((await watcher.request.get(url.replace('/shared/', '/api/shared/'))).status()).toBe(404);
+
+    // Sharing again makes another link, and the old one stays dead.
+    await page.getByRole('button', { name: 'Make a link' }).click();
+    await expect(link(page)).toHaveValue(/shared/);
+    expect(await link(page).inputValue()).not.toBe(url);
+    await watcher.reload();
+    await expect(heading(watcher, 'This link does not work any more')).toBeVisible();
   } finally {
     await visitor.close();
   }

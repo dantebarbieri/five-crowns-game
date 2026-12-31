@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use five_crowns_core::card::{Card, DECK_SIZE, standard_deck};
 use five_crowns_core::error::GameError;
-use five_crowns_core::game::{Game, Phase, PlayerAction};
+use five_crowns_core::game::{Game, GameView, Phase, PlayerAction};
 use five_crowns_core::history::{DrawRecord, GameHistory};
 use five_crowns_core::rules::{RULES_IDS, rules_by_id};
 use five_crowns_core::simulator::{GameStats, Simulator, SimulatorConfig, play_game};
@@ -386,6 +386,95 @@ fn no_card_is_ever_lost_or_copied() {
             assert_all_cards_present(&game);
         }
     }
+}
+
+/// How many copies of `card` everyone can be sure `player` holds, worked out
+/// from the public turns and melds alone. Copies seen to arrive since any moment,
+/// less those seen to leave since then, must still be there.
+fn sure_copies(view: &GameView, player: usize, card: Card) -> usize {
+    let is = |c: Card| (c == card) as i32;
+    let mut steps = Vec::new();
+    for turn in view.turns.iter().filter(|t| t.player == player) {
+        steps.push(turn.drawn.map_or(0, is));
+        steps.push(-is(turn.discard));
+    }
+    let laid: i32 = view
+        .laid
+        .iter()
+        .filter(|l| l.player == player)
+        .flat_map(|l| l.melds.iter().flat_map(|m| &m.cards))
+        .map(|&c| is(c))
+        .sum();
+    steps.push(-laid);
+    if view.current_player == player {
+        let drawn = view.drawn.as_ref().and_then(|d| d.card);
+        steps.push(drawn.map_or(0, is));
+    }
+    let mut since = 0;
+    let mut most = 0;
+    for step in steps.iter().rev() {
+        since += step;
+        most = most.max(since);
+    }
+    (most + laid) as usize
+}
+
+#[test]
+fn known_cards_are_exactly_what_public_moves_prove() {
+    let copies = |cards: &[Card], card: Card| cards.iter().filter(|&&c| c == card).count();
+    let mut faces = standard_deck();
+    faces.sort();
+    faces.dedup();
+    let mut split = 0;
+    for rules in RULES_IDS {
+        for seed in 0..60 {
+            let players = 2 + seed % 6;
+            let bots: Vec<Box<dyn Strategy>> = strategies_for(rules)
+                .into_iter()
+                .cycle_from(seed)
+                .take(players)
+                .collect();
+            let mut game = new_game(rules, players, seed as u64);
+            while !game.is_over() {
+                let seat = game.current_player().unwrap_or(0);
+                let action = game.bot_action(bots[seat].as_ref()).unwrap();
+                game.apply(action).unwrap();
+                let view = game.view(None);
+                let hands = game.snapshot().hands;
+                for (player, known) in view.known_cards.iter().enumerate() {
+                    for &card in &faces {
+                        let count = copies(known, card);
+                        assert!(
+                            count <= copies(&hands[player], card),
+                            "{rules}, seed {seed}: {card} is not in the hand"
+                        );
+                        assert_eq!(
+                            count,
+                            sure_copies(&view, player, card),
+                            "{rules}, seed {seed}: {card}"
+                        );
+                    }
+                }
+                if game.phase() != Phase::RoundOver {
+                    continue;
+                }
+                for laid in &view.laid {
+                    let shown: Vec<Card> =
+                        laid.melds.iter().flat_map(|m| m.cards.clone()).collect();
+                    split += faces
+                        .iter()
+                        .filter(|&&c| {
+                            (1..copies(&hands[laid.player], c)).contains(&copies(&shown, c))
+                        })
+                        .count();
+                }
+            }
+        }
+    }
+    assert!(
+        split > 20,
+        "only {split} hands laid down some copies and kept others"
+    );
 }
 
 #[test]

@@ -62,6 +62,8 @@ struct Round {
     deck: Vec<Card>,
     hands: Vec<Vec<Card>>,
     piles: Vec<Vec<Card>>,
+    /// Copies each player must hold, from what everyone has seen. A lower bound:
+    /// the hidden cards may hold more of the same face.
     known: Vec<Vec<Card>>,
     laid: Vec<LaidHand>,
     drawn: Option<Drawn>,
@@ -364,11 +366,7 @@ impl Game {
     fn end_turn(&mut self, discard: Card, laid: Option<(Vec<Meld>, Vec<Card>)>) -> Result<()> {
         let player = self.current;
         remove_card(&mut self.round.hands[player], discard)?;
-        // Everyone saw this face leave the hand. If it was not the copy they
-        // knew about they cannot tell, so it no longer counts as known.
-        if let Some(at) = self.round.known[player].iter().position(|&c| c == discard) {
-            self.round.known[player].remove(at);
-        }
+        forget_card(&mut self.round.known[player], discard);
         let pile = self.rules.discard_target(player);
         self.round.piles[pile].push(discard);
 
@@ -396,8 +394,11 @@ impl Game {
         });
         if let Some((melds, leftover)) = laid {
             let mut shown: Vec<Card> = melds.iter().flat_map(|m| m.cards.clone()).collect();
+            // Never look at `leftover` here: nobody else can see it.
             let mut still_hidden = std::mem::take(&mut self.round.known[player]);
-            still_hidden.retain(|card| leftover.contains(card));
+            for &card in &shown {
+                forget_card(&mut still_hidden, card);
+            }
             shown.append(&mut still_hidden);
             self.round.known[player] = shown;
             self.round.history.results[player] = PlayerResult {
@@ -644,9 +645,7 @@ impl Game {
             }
             let mut hidden = std::mem::take(hand);
             for &card in &round.known[player] {
-                if let Some(at) = hidden.iter().position(|&c| c == card) {
-                    hidden.remove(at);
-                }
+                remove_card(&mut hidden, card).expect("a known card is in the hand");
             }
             fixed.push((round.known[player].clone(), hidden.len()));
             pool.append(&mut hidden);
@@ -757,6 +756,14 @@ fn remove_card(hand: &mut Vec<Card>, card: Card) -> Result<()> {
     Ok(())
 }
 
+/// Everyone saw a copy of `card` leave a hand. If it was not the copy they knew
+/// about they cannot tell, so one copy fewer is known.
+fn forget_card(known: &mut Vec<Card>, card: Card) {
+    if let Some(at) = known.iter().position(|&c| c == card) {
+        known.remove(at);
+    }
+}
+
 fn deal(
     rules: &dyn Rules,
     rng: &mut ChaCha12Rng,
@@ -823,6 +830,7 @@ fn deal(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::card::parse_cards;
     use crate::rules::RULES_IDS;
     use crate::strategies::strategies_for;
 
@@ -869,6 +877,59 @@ mod tests {
             }
             assert!(checked > 100);
         }
+    }
+
+    /// Known cards after the first player acts, holding `hand` of which `known`
+    /// came from a pile.
+    fn known_after(hand: &str, known: &str, last_turn: bool, action: PlayerAction) -> Vec<Card> {
+        let names = vec!["a".to_string(), "b".to_string()];
+        let mut game = Game::new(rules_by_id("standard").unwrap(), names, 1).unwrap();
+        let player = game.current;
+        game.apply(PlayerAction::DrawFromDeck).unwrap();
+        game.round.hands[player] = parse_cards(hand).unwrap();
+        game.round.known[player] = parse_cards(known).unwrap();
+        game.round.turns_left = last_turn.then_some(2);
+        game.apply(action).unwrap();
+        let mut known = game.view(None).known_cards[player].clone();
+        known.sort();
+        known
+    }
+
+    fn sorted(text: &str) -> Vec<Card> {
+        let mut cards = parse_cards(text).unwrap();
+        cards.sort();
+        cards
+    }
+
+    #[test]
+    fn laying_down_one_copy_of_a_known_card_counts_it_once() {
+        let lay = |melds: &[&str]| PlayerAction::LayDown {
+            discard: "KC".parse().unwrap(),
+            melds: melds.iter().map(|m| parse_cards(m).unwrap()).collect(),
+        };
+        let after =
+            |known: &str, melds: &[&str]| known_after("7H 7H 7S 7D KS KC", known, true, lay(melds));
+        let meld = "7H 7S 7D";
+        // Two were taken from a pile, so the other must still be there.
+        assert_eq!(after("7H 7H", &[meld]), sorted("7H 7S 7D 7H"));
+        // One was dealt unseen. The one laid down may be the one taken.
+        assert_eq!(after("7H", &[meld]), sorted(meld));
+        assert_eq!(after("", &[meld]), sorted(meld));
+        // Cards that stay behind are still known.
+        assert_eq!(after("7H KS", &[meld]), sorted("7H 7S 7D KS"));
+        assert_eq!(after("7H 7H", &["7H 7H 7S"]), sorted("7H 7H 7S"));
+        assert_eq!(after("7H 7H KS", &[]), sorted("7H 7H KS"));
+    }
+
+    #[test]
+    fn discarding_one_copy_of_a_known_card_forgets_one() {
+        let after = |known: &str| {
+            let card = "7H".parse().unwrap();
+            known_after("7H 7H 9S KC", known, false, PlayerAction::Discard { card })
+        };
+        assert_eq!(after("7H 7H"), sorted("7H"));
+        assert_eq!(after("7H"), []);
+        assert_eq!(after("9S"), sorted("9S"));
     }
 
     #[test]

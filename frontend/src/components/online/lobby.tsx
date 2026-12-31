@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { Armchair, Bot, Check, Crown, Share2, User, UserX } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { BotBadge } from '@/components/game/bot-badge';
 import { BotOptions, Levels } from '@/components/levels';
 import { Button } from '@/components/ui/button';
 import { Choice, NativeSelect } from '@/components/ui/field';
 import { ruleSet, ruleSets } from '@/lib/engine';
-import { caveat, skill } from '@/lib/ratings';
 import { RULES_TEXT } from '@/lib/rules-text';
 import type { ClientMessage, RoomState } from '@/lib/server';
 
@@ -61,16 +61,13 @@ function Seats({ room, you, host, send }: LobbyProps & { host: boolean }) {
               <Armchair aria-hidden className="size-5 shrink-0 text-muted-foreground" />
             )}
             <div className="min-w-32 flex-1">
-              <p className="font-medium wrap-anywhere">
-                {label}
-                {slot === you && <span className="font-normal text-muted-foreground"> (you)</span>}
-              </p>
-              {type.kind === 'Bot' && (
-                <p className="text-sm text-muted-foreground">
-                  {type.strategy} bot. {skill(type.strategy, room.rules)}
-                  {caveat(type.strategy) && `. ${caveat(type.strategy)}`}
+              <div className="flex items-center gap-2">
+                <p className="min-w-0 font-medium wrap-anywhere">
+                  {label}
+                  {slot === you && <span className="font-normal text-muted-foreground"> (you)</span>}
                 </p>
-              )}
+                {type.kind === 'Bot' && <BotBadge name={name} bot={{ strategy: type.strategy }} rules={room.rules} />}
+              </div>
               {human && (slot === room.creator || !player.connected) && (
                 <p className="flex items-center gap-1 text-sm text-muted-foreground">
                   {slot === room.creator && (

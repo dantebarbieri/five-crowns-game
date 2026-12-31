@@ -4,6 +4,7 @@ import { PlayingCard } from '@/components/cards/playing-card';
 import { meldName, rankLabel } from '@/lib/cards';
 import { cn } from '@/lib/utils';
 import type { GameView, PlayerResult } from '@/types';
+import { BotBadge, type SeatBot } from './bot-badge';
 
 function listNames(names: string[]): string {
   return names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
@@ -33,7 +34,7 @@ export function ScoredHand({ result, wildRank }: { result: PlayerResult; wildRan
 }
 
 /** Everyone's hand from the round just scored. */
-export function RoundResults({ view }: { view: GameView }) {
+export function RoundResults({ view, bots = [] }: { view: GameView; bots?: (SeatBot | null)[] }) {
   if (!view.results) return null;
   const order = view.results
     .map((result, player) => ({ result, player }))
@@ -51,17 +52,24 @@ export function RoundResults({ view }: { view: GameView }) {
           : `${view.player_names[view.went_out]} went out. Cards left over count against you.`}
       </p>
       <ul className="grid grid-cols-1 gap-2 lg:grid-cols-2">
-        {order.map(({ result, player }) => (
-          <li key={player} className="rounded-lg bg-black/15 p-2.5">
-            <p className="mb-2 flex items-baseline justify-between gap-2">
-              <span className="min-w-0 font-semibold wrap-anywhere">{view.player_names[player]}</span>
-              <span className="font-display shrink-0 text-lg leading-5 font-bold">
-                {result.points === 0 ? '0 points' : `+${result.points} points`}
-              </span>
-            </p>
-            <ScoredHand result={result} wildRank={view.wild_rank} />
-          </li>
-        ))}
+        {order.map(({ result, player }) => {
+          const name = view.player_names[player];
+          const bot = bots[player];
+          return (
+            <li key={player} className="rounded-lg bg-black/15 p-2.5">
+              <div className="mb-2 flex items-baseline justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <p className="min-w-0 font-semibold wrap-anywhere">{name}</p>
+                  {bot && <BotBadge name={name} bot={bot} rules={view.rules} you={player === view.viewer} />}
+                </div>
+                <p className="font-display shrink-0 text-lg leading-5 font-bold">
+                  {result.points === 0 ? '0 points' : `+${result.points} points`}
+                </p>
+              </div>
+              <ScoredHand result={result} wildRank={view.wild_rank} />
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

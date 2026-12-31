@@ -9,6 +9,7 @@ import { useTableSize } from '@/lib/table-size';
 import { describeEvent, isPlaying, roundEvents } from '@/lib/table';
 import { cn } from '@/lib/utils';
 import type { GameView, PlayerAction } from '@/types';
+import type { SeatBot } from './bot-badge';
 import { BotTypes } from './bot-types';
 import { useFlights } from './flights';
 import { PlayerPanel } from './player-panel';
@@ -34,7 +35,7 @@ export interface BoardProps {
   /** A word about a player in place of their position, such as "Offline". */
   seatNotes?: (string | null)[];
   /** The bot in each seat, or null for a person. */
-  strategies?: (string | null)[];
+  bots?: (SeatBot | null)[];
   /** Instructions for a lesson, which ends with the round. */
   coach?: (view: GameView) => ReactNode;
   lessonEnd?: (view: GameView) => ReactNode;
@@ -67,7 +68,7 @@ export function Board({
   between,
   ending,
   seatNotes,
-  strategies = [],
+  bots = [],
   coach,
   lessonEnd,
   fill = false,
@@ -196,14 +197,13 @@ export function Board({
 
       {over ? (
         <div className="mx-auto w-full max-w-4xl flex-1 space-y-4">
-          <RoundResults view={view} />
+          <RoundResults view={view} bots={bots} />
           {coach ? (
             lessonEnd?.(view)
           ) : (
             <>
               <div className="rounded-lg bg-card p-3 text-card-foreground">
                 <ScoreSheet view={view} />
-                <BotTypes names={view.player_names} strategies={strategies} />
               </div>
               {view.phase === 'round_over' ? between : ending}
             </>
@@ -231,6 +231,7 @@ export function Board({
             pictureMs={pictureMs}
             size={size}
             notes={seatNotes}
+            bots={bots}
             melds={!size.wide && !size.side && meldsButton}
           />
           {view.laid.length > 0 && (
@@ -308,7 +309,7 @@ export function Board({
           {sheet === 'scores' && (
             <div className="min-w-0">
               <ScoreSheet view={view} />
-              <BotTypes names={view.player_names} strategies={strategies} />
+              <BotTypes view={view} bots={bots} />
             </div>
           )}
           {sheet === 'options' && options}

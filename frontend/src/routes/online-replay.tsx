@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { botsIn, type SeatBot } from '@/components/game/bot-badge';
 import { ShareReplay } from '@/components/online/share-replay';
 import { Button } from '@/components/ui/button';
 import { useAccount, useOnline } from '@/lib/accounts';
@@ -12,7 +13,7 @@ export default function OnlineReplayRoute() {
   const { id = '' } = useParams();
   const { meta, unreachable, retry } = useOnline();
   const { status, account, getToken } = useAccount();
-  const [text, setText] = useState<string | null>(null);
+  const [game, setGame] = useState<{ text: string; bots: (SeatBot | null)[] } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const known = meta !== null && (!meta.accounts || status === 'ready' || status === 'unavailable');
 
@@ -23,9 +24,9 @@ export default function OnlineReplayRoute() {
     void (async () => {
       try {
         const bundle = await api<ReplayBundle>(`/replays/${encodeURIComponent(id)}`, await getToken());
-        const save = JSON.stringify(bundle.save);
-        new Replay(save);
-        if (current) setText(save);
+        const text = JSON.stringify(bundle.save);
+        new Replay(text);
+        if (current) setGame({ text, bots: botsIn(bundle.seats) });
       } catch (error) {
         if (!current) return;
         const missing = error instanceof ServerError && error.status === 404;
@@ -47,8 +48,8 @@ export default function OnlineReplayRoute() {
         <h1 className="font-display text-4xl font-bold">Replay</h1>
         <ShareReplay id={id} variant="outline" />
       </div>
-      {text ? (
-        <ReplayViewer text={text} />
+      {game ? (
+        <ReplayViewer {...game} />
       ) : unreachable || problem ? (
         <div className="max-w-lg space-y-4">
           <p role="alert">{problem ?? 'The server cannot be reached.'}</p>

@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
 import { useDeck } from '@/decks';
+import { BotBadge, type SeatBot } from '@/components/game/bot-badge';
 import type { CardCode, GameView, LaidHand } from '@/types';
 import { cardName, meldName, parseCard, rankLabel, rankName } from '@/lib/cards';
 import {
@@ -105,7 +106,9 @@ export function Pile({
       onClick={soft.inert ? undefined : onPick}
       {...soft.props}
       aria-label={`${label}: ${cardName(top, wildRank)}, ${cards.length} ${cards.length === 1 ? 'card' : 'cards'}`}
-      className="relative block rounded-md outline-none after:absolute after:-inset-1.5 focus-visible:ring-4 focus-visible:ring-[#9fd8ff] enabled:cursor-pointer enabled:transition-transform enabled:hover:-translate-y-1 motion-reduce:enabled:hover:translate-y-0"
+      // As wide as a finger, and not into a badge above or beside it.
+      style={{ '--reach': `${Math.min(0, (width - 44) / 2)}px` } as CSSProperties}
+      className="relative block rounded-md outline-none after:absolute after:inset-x-(--reach) after:top-0 after:-bottom-1.5 focus-visible:ring-4 focus-visible:ring-[#9fd8ff] enabled:cursor-pointer enabled:transition-transform enabled:hover:-translate-y-1 motion-reduce:enabled:hover:translate-y-0"
     >
       {cards.length > 1 && (
         <span
@@ -224,13 +227,13 @@ function seatTag(view: GameView, position: number, count: number): string | null
   return null;
 }
 
-/** On the narrowest phones seven seats leave no space for the "you". */
-function SeatTag({ tag }: { tag: string }) {
+/** On the narrowest phones seven seats leave no space for the "you", and `short` leaves none anywhere. */
+function SeatTag({ tag, short }: { tag: string; short: boolean }) {
   const [word, you] = tag.split(' ');
   return (
     <>
       {word}
-      {you && <span className="max-[374px]:sr-only"> {you}</span>}
+      {you && <span className={short ? 'sr-only' : 'max-[374px]:sr-only'}> {you}</span>}
     </>
   );
 }
@@ -252,12 +255,19 @@ function Backs({ count, width }: { count: number; width: number }) {
   );
 }
 
+/** From these widths on, with text of the usual size, a seat has room next to its badge. */
+const ROOM_FOR = { offline: 52, beforeYou: 74, finger: 84, word: 100, longName: 160 };
+/** Where the badge comes right after the name. Upright, a phone has no height for it unless the seat is all alone. */
+const badgeAtName = (size: TableSize) =>
+  (size.seatWidth * 16) / size.rem >= (size.wide || size.side ? ROOM_FOR.longName : 300);
+
 function SeatBox({
   view,
   player,
   first,
   tag,
   note,
+  bot,
   size,
   onDraw,
   pictureMs,
@@ -268,6 +278,7 @@ function SeatBox({
   first: boolean;
   tag: string | null;
   note?: string | null;
+  bot?: SeatBot | null;
   size: TableSize;
   onDraw?: (source: 'deck' | number) => void;
   pictureMs?: number;
@@ -282,25 +293,68 @@ function SeatBox({
   const last = view.turns.at(-1);
   // On a phone on its side the words go next to the pile, not above and below it.
   const beside = size.side && !shared;
+  // The badge has the free corner next to the tag, or a line of its own beside the pile. Its space
+  // to tap ends where the pile begins, and never makes the seat larger.
+  const room = (size.seatWidth * 16) / size.rem;
+  const named = !beside && badgeAtName(size);
+  const corner = !!bot && !beside && !named;
+  const icon = corner && room < ROOM_FOR.word;
+  const badge = bot && (
+    <BotBadge
+      name={view.player_names[player]}
+      bot={bot}
+      rules={view.rules}
+      icon={icon}
+      className={
+        beside
+          ? cn(
+              'absolute inset-x-0 -bottom-0.5 items-end justify-center touch:top-0',
+              size.packed
+                ? 'touch:-right-0.5'
+                : room < ROOM_FOR.finger && 'touch:-right-2.5 touch:-left-0.5 touch:pr-2',
+            )
+          : named
+            ? cn(
+                '-my-1 touch:before:absolute touch:before:inset-x-0 touch:before:h-11',
+                size.side ? 'touch:before:-top-1' : 'touch:before:-top-2',
+              )
+            : cn(
+                'absolute top-0 left-0 touch:h-11 touch:w-full',
+                icon ? 'p-px' : 'p-0.5',
+                size.side ? 'touch:-top-1 touch:pt-1.5' : 'touch:-top-2 touch:pt-2.5',
+              )
+      }
+    />
+  );
+  const clear = corner && (icon ? (room < ROOM_FOR.offline ? 'pl-4 tracking-tighter' : 'pl-4') : 'pl-8');
   const tagLine = (
     <p
       className={cn(
         'font-display h-4 leading-4 whitespace-nowrap',
         small ? 'text-xs' : 'text-sm',
         active ? 'font-bold text-[#f7d98b]' : 'text-felt-muted',
+        clear,
       )}
     >
       {note ??
-        (active ? 'Playing' : tag ? <SeatTag tag={tag} /> : <span className="sr-only">{`Seat ${player + 1}`}</span>)}
+        (active ? (
+          'Playing'
+        ) : tag ? (
+          <SeatTag tag={tag} short={icon && room < ROOM_FOR.beforeYou} />
+        ) : (
+          <span className="sr-only">{`Seat ${player + 1}`}</span>
+        ))}
     </p>
   );
-  const nameLine = (
+  const nameText = (
     <p
       className={cn(
         'font-display line-clamp-2 w-full font-bold wrap-anywhere',
         size.wide ? 'text-base leading-5' : 'text-[0.8125rem] leading-[0.875rem]',
         tallNames && !beside && 'flex items-center justify-center',
         tallNames && !beside && (size.wide ? 'h-10' : 'h-7'),
+        bot && named && 'w-auto min-w-0',
+        size.side && corner && (icon ? 'px-4' : 'px-8'),
       )}
     >
       {tallNames && !beside ? (
@@ -310,6 +364,15 @@ function SeatBox({
       )}
     </p>
   );
+  const nameLine =
+    bot && named ? (
+      <div className="flex w-full items-center justify-center gap-1.5">
+        {nameText}
+        {badge}
+      </div>
+    ) : (
+      nameText
+    );
   const pointsLine = (
     <p className="font-display text-sm leading-4 whitespace-nowrap text-felt-muted">
       {laid ? (
@@ -336,11 +399,12 @@ function SeatBox({
       <div
         data-spot={`seat-${player}`}
         className={cn(
-          'flex min-w-0 flex-1 items-center rounded-lg bg-black/15 px-0.5 pt-0.5 pb-1 text-center text-felt-foreground',
+          'relative flex min-w-0 flex-1 items-center rounded-lg bg-black/15 px-0.5 pt-0.5 pb-1 text-center text-felt-foreground',
           size.side && !shared ? 'gap-1' : 'flex-col',
           active && 'bg-black/35 ring-2 ring-[#f0bd4e]',
         )}
       >
+        {corner && badge}
         {(!size.side || (shared && (note || active))) && tagLine}
         {beside || nameLine}
         {!shared && (
@@ -359,9 +423,10 @@ function SeatBox({
         )}
         {size.backs > 0 && <Backs count={laid ? 0 : view.hand_sizes[player]} width={size.backs} />}
         {beside ? (
-          <div className="min-w-0 flex-1">
+          <div className="relative min-w-0 flex-1">
             {nameLine}
             {note || active || laid ? (note ? tagLine : laid ? pointsLine : tagLine) : pointsLine}
+            {bot && <div className="h-4">{badge}</div>}
           </div>
         ) : (
           (!size.side || !(note || active)) && pointsLine
@@ -426,6 +491,7 @@ export function TableView({
   size: given,
   aside,
   notes,
+  bots,
   melds,
 }: {
   view: GameView;
@@ -437,6 +503,8 @@ export function TableView({
   aside?: ReactNode;
   /** A word about a player in place of their position. */
   notes?: (string | null)[];
+  /** The bot in each seat, or null for a person. */
+  bots?: (SeatBot | null)[];
   /** The way to everyone's melds, where there is no space to show them. */
   melds?: ReactNode;
 }) {
@@ -449,8 +517,10 @@ export function TableView({
   const pile = shared ? 0 : me;
   const myTurn = me !== null && isPlaying(view) && view.current_player === me;
   const last = view.turns.at(-1);
-  const letters = Math.max(...order.map((p) => view.player_names[p].length));
-  const tallNames = letters * (wide ? 7.6 : 6.2) > size.seatWidth;
+  const tallNames = order.some((p) => {
+    const beside = bots?.[p] && (size.side || badgeAtName(size)) ? 36 : 0;
+    return view.player_names[p].length * (wide ? 7.6 : 6.2) > size.seatWidth - beside;
+  });
   const news = aside ?? (
     <News view={view} height={pileCard * 1.4 - (melds ? 30 : 8)} large={pileCard > 110} terse={!!melds} />
   );
@@ -475,6 +545,7 @@ export function TableView({
             first={i === 0}
             tag={seatTag(view, i, order.length)}
             note={notes?.[player]}
+            bot={bots?.[player]}
             size={size}
             onDraw={onDraw}
             pictureMs={pictureMs}

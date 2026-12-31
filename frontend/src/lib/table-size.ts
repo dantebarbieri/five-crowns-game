@@ -20,6 +20,8 @@ export interface TableSize {
   packed: boolean;
   /** The seats take more than one row. */
   wraps: boolean;
+  /** Size of the text, which people can enlarge. */
+  rem: number;
   /** Height left for the hand. */
   handHeight: number;
 }
@@ -60,6 +62,7 @@ export function tableSize(view: GameView, width: number, height: number, rest = 
       packed,
       wraps,
       seatWidth,
+      rem,
       handHeight,
     };
   }
@@ -75,6 +78,7 @@ export function tableSize(view: GameView, width: number, height: number, rest = 
       packed,
       wraps,
       seatWidth,
+      rem,
       handHeight,
       pile: tall ? (shared && view.laid.length === 0 ? 92 : 70) : spare,
       seat: Math.max(34, Math.min(tall ? 64 : 50, room)),
@@ -95,6 +99,7 @@ export function tableSize(view: GameView, width: number, height: number, rest = 
     packed,
     wraps,
     seatWidth,
+    rem,
     handHeight,
     pile,
     seat: Math.max(34, Math.min(pile * 0.8, room)),

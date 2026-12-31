@@ -42,13 +42,22 @@ export interface MyRoom {
   session_token: string;
 }
 
+export interface ReplaySeat {
+  display_name: string;
+  bot_strategy?: string;
+  /** A bot has the seat of a person who left. */
+  forfeited?: boolean;
+  place: number | null;
+  total: number;
+}
+
 /** A finished online game. */
 export interface ReplayBundle {
   rules: string;
   rules_rev: number;
   finished: boolean;
   rated: boolean;
-  seats: { display_name: string; bot_strategy?: string; forfeited?: boolean; place: number | null; total: number }[];
+  seats: ReplaySeat[];
   save: { seed: GameSeed; seats: Seat[]; actions: PlayerAction[] };
 }
 
@@ -65,6 +74,8 @@ export interface LobbyPlayer {
   connected: boolean;
   /** A bot is playing until this person returns. */
   away: boolean;
+  /** The bot that plays while they are away. Older servers leave it out. */
+  stand_in?: string;
   forfeited: boolean;
 }
 

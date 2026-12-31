@@ -1,7 +1,8 @@
-// Part of the service worker. Copies of the site from before party links answer
-// every address themselves, so they say there is no page at /party/<id>. This
-// replaces such a copy at once, without the usual prompt, and only that one time.
-const DONE = 'party-links';
+// Part of the service worker. Copies of the site from before party links and shared
+// replays answer every address themselves, so they say there is no page at /party/<id>
+// or /shared/<token>. This replaces such a copy at once, without the usual prompt, and
+// only that one time.
+const DONE = 'shared-replays';
 const BEFORE = 'before-party-links';
 
 self.addEventListener('install', (event) => {
@@ -31,7 +32,7 @@ self.addEventListener('activate', (event) => {
       await self.clients.claim();
       for (const client of await self.clients.matchAll({ type: 'window' })) {
         const url = new URL(client.url);
-        if (!url.pathname.startsWith('/party/')) continue;
+        if (!/^\/(party|shared)\//.test(url.pathname)) continue;
         // WebKit would only scroll if nothing but the name after the # were there to load.
         url.search = '?new';
         // Not awaited: the page cannot load until this worker is active.

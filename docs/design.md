@@ -285,9 +285,25 @@ by themselves, once, under the same name. Someone the host removed while they we
 does not.
 
 Copies of the site from before party links have a service worker that answers every address
-outside `/api/`, so they would say there is no page at the link. `party-takeover.js`
-replaces such a worker at once and loads the link again. It does this one time only; later
-updates ask first. It can go once nobody has a copy that old.
+outside `/api/`, so they would say there is no page at the link. The same goes for shared
+replays, which came later. `party-takeover.js` replaces such a worker at once and loads the
+link again. It does this one time only; later updates ask first. It can go once nobody has a copy that old.
+
+### Shared replays
+
+Anyone who played a finished game with an account can make a link to it, `/shared/<token>`.
+The rules, the endpoints and how a deleted account ends its links are in
+[`replay-links.md`](https://github.com/dantebarbieri/game-accounts/blob/main/docs/replay-links.md)
+of game-accounts. The links are in the `replay_shares` table of `game.db`, which older
+versions ignore.
+
+`shared.rs` builds the public copy. It takes every stored struct apart field by field, so a
+new field does not compile until someone decides whether to publish it. Names are replaced
+in all three places a bundle has them: its seats, its save and its history. A person who
+forfeited to a bot stays hidden. The page asks for no account and does not load that code.
+
+Games that are only in the browser cannot be shared. One that was sent to the player's
+history can be, from its replay page.
 
 ### Moves
 
@@ -317,8 +333,8 @@ is always offered, because it is a move and not a suggestion.
 ### Limits
 
 4 KB for each message or request (1 MB for a finished browser game), 100 messages in 10
-seconds for each socket, 30 new rooms and 120 joins in 10 minutes for each address, 30
-spectators, 20 characters in a name. IPv6 addresses count by /64. The address is the last
+seconds for each socket, 30 new rooms, 120 joins, 120 changes to replay links and 300 views of shared replays in 10
+minutes for each address, 30 spectators, 20 characters in a name. IPv6 addresses count by /64. The address is the last
 public one in `X-Forwarded-For`, so the server must sit behind a proxy that sets it.
 
 ### Close codes
@@ -464,14 +480,16 @@ state three times and cuts the connection while cards are moving and being dragg
 A whole game is played by keyboard alone, and every page is checked for contrast in both
 themes and for fit with text at 200%. A stand-in for the accounts
 service covers matchmaking and history; the server's own tests use the accounts
-crate's test double. `node scripts/shots.mjs` retakes the review screenshots.
+crate's test double. So does `examples/share-server.rs`, a second server on port 3201 behind
+its own copy of the site on 5283, where the tests of shared replays make real links.
+`node scripts/shots.mjs` retakes the review screenshots.
 
 `e2e/audit.ts` measures a page for things that overlap, stick out, are cut off, too small to
 tap or covered. `layout.spec.ts` runs it on the main states at four sizes of phone, and
 `node scripts/sweep.mjs <out> <webkit|chromium> [filter] [large]` on every state at ten,
 with `DECK` for a deck other than the first. It does not judge the cards themselves:
 `node scripts/decks.mjs <out>` photographs a full hand in every deck to look at. `WEB_PORT`
-and `API_PORT` move all of these to other ports, next to a copy that is already running.
+and `API_PORT`, and `SHARE_WEB_PORT` and `SHARE_API_PORT`, move all of these to other ports, next to a copy that is already running.
 
 Whole games run with reduced motion, and a shorter test covers normal motion. Long games
 log each round with its time per turn, so a slow run can be told from a stuck one. CI gives

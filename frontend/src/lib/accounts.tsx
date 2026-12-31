@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
+import { useLocation } from 'react-router-dom';
 import type { AccountsClient, AccountState } from '@danteb/accounts-client';
 import { api, type Meta } from '@/lib/server';
 
@@ -47,7 +48,11 @@ export function OnlineProvider({ children }: { children: ReactNode }) {
     };
   }, [tries]);
 
-  const origin = meta?.accounts?.public_url;
+  // Someone who follows a link to a replay is not asked who they are, until they go on to the game.
+  const { pathname } = useLocation();
+  const [watching, setWatching] = useState(() => pathname.startsWith('/shared/'));
+  if (watching && !pathname.startsWith('/shared/')) setWatching(false);
+  const origin = watching ? undefined : meta?.accounts?.public_url;
   useEffect(() => {
     if (!origin) return;
     let made: AccountsClient | null = null;

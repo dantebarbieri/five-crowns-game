@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { ShareReplay } from '@/components/online/share-replay';
 import { Button } from '@/components/ui/button';
 import { useAccount, useOnline } from '@/lib/accounts';
 import { errorText, Replay } from '@/lib/engine';
@@ -42,7 +43,10 @@ export default function OnlineReplayRoute() {
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 gutter py-6">
-      <h1 className="font-display text-4xl font-bold">Replay</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-display text-4xl font-bold">Replay</h1>
+        <ShareReplay id={id} variant="outline" />
+      </div>
       {text ? (
         <ReplayViewer text={text} />
       ) : unreachable || problem ? (

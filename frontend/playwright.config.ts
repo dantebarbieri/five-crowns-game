@@ -2,6 +2,8 @@ import { defineConfig, devices } from '@playwright/test';
 
 const web = `http://localhost:${process.env.WEB_PORT ?? 5183}`;
 const api = process.env.API_PORT ?? 3101;
+const shareWeb = process.env.SHARE_WEB_PORT ?? '5283';
+const shareApi = process.env.SHARE_API_PORT ?? '3201';
 
 // Real browsers against the built app: `pnpm build && pnpm test:e2e`.
 export default defineConfig({
@@ -29,6 +31,18 @@ export default defineConfig({
       // Two people who follow the hints play this deal in 58 turns, or 48 under Aunt Janet's
       // Rules. Without it one game in a hundred takes 160.
       env: { RUST_LOG: 'warn', FIXED_DEAL: '90' },
+    },
+    // A second pair with accounts switched on, for shared replays.
+    {
+      command: 'pnpm preview --bypass-lock',
+      url: `http://localhost:${shareWeb}`,
+      env: { WEB_PORT: shareWeb, API_PORT: shareApi },
+    },
+    {
+      command: `cargo run -p five-crowns-server --example share-server -- ${shareApi}`,
+      cwd: '..',
+      url: `http://127.0.0.1:${shareApi}/api/meta`,
+      timeout: 300_000,
     },
   ],
   projects: [

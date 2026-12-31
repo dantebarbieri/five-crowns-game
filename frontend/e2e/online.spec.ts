@@ -185,6 +185,8 @@ test('the table can be sent again while cards are moving', async ({ browser }) =
   });
   await openTable(ann.page, "Aunt Janet's Rules", 4);
   await ann.page.getByRole('button', { name: 'Fill open seats with bots' }).click();
+  // Late copies from before the seats were filled turn the button off for a moment.
+  await ann.page.waitForTimeout(500);
   await start(ann.page);
   await expect(hand(ann.page)).toHaveCount(3);
   for (let i = 0; i < 6; i += 1) {

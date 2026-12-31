@@ -25,12 +25,12 @@ clap = { version = "4", features = ["derive", "env"] }
 futures = "0.3"
 sha2 = "0.10"
 rusqlite = { version = "0.32", features = ["bundled"] }
-game-accounts = { git = "https://github.com/dantebarbieri/game-accounts", rev = "fd32be2118e0ddc8d6d97857fcde707faa209712" }
-game-ratings = { git = "https://github.com/dantebarbieri/game-accounts", rev = "fd32be2118e0ddc8d6d97857fcde707faa209712" }
+game-accounts = { git = "https://github.com/dantebarbieri/game-accounts", rev = "c873dc0591cc0e9fd12d68d8f029666fbdf8d520" }
+game-ratings = { git = "https://github.com/dantebarbieri/game-accounts", rev = "c873dc0591cc0e9fd12d68d8f029666fbdf8d520" }
 
 [dev-dependencies]
 five-crowns-core = { path = "../five-crowns-core", features = ["test-support"] }
-game-accounts = { git = "https://github.com/dantebarbieri/game-accounts", rev = "fd32be2118e0ddc8d6d97857fcde707faa209712", features = ["dev-fake"] }
+game-accounts = { git = "https://github.com/dantebarbieri/game-accounts", rev = "c873dc0591cc0e9fd12d68d8f029666fbdf8d520", features = ["dev-fake"] }
 tokio-tungstenite = "0.24"
 reqwest = { version = "0.12", default-features = false, features = ["json"] }
 tempfile = "3"

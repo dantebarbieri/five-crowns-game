@@ -50,6 +50,11 @@ and online rooms.
 - **Secrecy.** Views hold a player's own hand, public piles, and cards others are
   known to hold because they took them face up. A test reshuffles every hidden
   card and requires each view and each bot decision to stay the same.
+- **Known cards are certain, copy by copy.** Taking a card face up adds one known copy, and
+  discarding or laying down that face removes one, because nobody can tell which copy left.
+  So the list never claims too much. It leaves out what can only be worked out by counting
+  the rest of the deck, such as the last hidden hand once the deck is empty. It is worked
+  out from the moves and is not part of saves or of the server's state hashes.
 - **Determinism.** A seed is a number below 2^53, or a random 256-bit key for online
   games, so nobody can search for the shuffle that dealt their hand. It drives only shuffles. Each bot decision gets its own
   generator from the seed, action number and seat, so a resumed game continues

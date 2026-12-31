@@ -58,8 +58,8 @@ pub struct StrategyView<'a> {
     /// Who could take this player's next discard before it is covered, in turn
     /// order.
     pub discard_reaches: &'a [usize],
-    /// Cards each player is known to hold: taken from a face-up pile and not
-    /// discarded since, or laid down.
+    /// Cards each player is sure to hold: taken from a face-up pile and not
+    /// seen to leave since, or laid down. Listed once for each copy.
     pub known_cards: &'a [Vec<Card>],
     pub turns: &'a [PublicTurn],
     pub totals: &'a [u32],

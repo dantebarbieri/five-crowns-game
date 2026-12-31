@@ -24,6 +24,12 @@ const PartyRoute = lazy(() => import('@/routes/party'));
 const OnlineReplayRoute = lazy(() => import('@/routes/online-replay'));
 const SharedReplayRoute = lazy(() => import('@/routes/shared-replay'));
 const GalleryRoute = lazy(() => import('@/routes/gallery'));
+const ScorecardSetupRoute = lazy(() =>
+  import('@/routes/scorecard').then((m) => ({ default: m.ScorecardSetupRoute })),
+);
+const ScorecardGameRoute = lazy(() =>
+  import('@/routes/scorecard').then((m) => ({ default: m.ScorecardGameRoute })),
+);
 
 const TITLES: Record<string, string> = {
   play: 'New game',
@@ -34,6 +40,7 @@ const TITLES: Record<string, string> = {
   online: 'Play online',
   party: 'Join the table',
   gallery: 'Card gallery',
+  scorecard: 'Score sheet',
 };
 
 /** Names the tab after the page, and starts each new page at its top for everyone. */
@@ -162,6 +169,8 @@ export function App() {
               <Route path="online" element={<OnlineRoute />} />
               <Route path="party/:id" element={<PartyRoute />} />
               <Route path="gallery" element={<GalleryRoute />} />
+              <Route path="scorecard" element={<ScorecardSetupRoute />} />
+              <Route path="scorecard/:id" element={<ScorecardGameRoute />} />
               <Route path="*" element={<NotFound />} />
             </Route>
             <Route path="play/:id" element={<GameRoute />} />

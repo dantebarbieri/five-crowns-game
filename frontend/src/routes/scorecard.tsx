@@ -1,0 +1,512 @@
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowDown, ArrowUp, Crown, Trash2, Undo2, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input, NativeSelect } from '@/components/ui/field';
+import {
+  clearRound,
+  createGame,
+  currentRound,
+  dealer,
+  deleteScorecard,
+  getScorecard,
+  handSize,
+  leaders,
+  listScorecards,
+  markWentOut,
+  parseScore,
+  ROUNDS,
+  saveScorecard,
+  setScore,
+  standings,
+  totals,
+  wildCard,
+  type ManualGame,
+} from '@/lib/scorecard';
+import { cn } from '@/lib/utils';
+
+const MAX_PLAYERS = 12;
+
+function ManualBadge() {
+  return (
+    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">Manual</span>
+  );
+}
+
+function when(iso: string): string {
+  return new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function PastGames() {
+  const [games, setGames] = useState(listScorecards);
+  if (games.length === 0) return null;
+  return (
+    <section aria-labelledby="past-sheets" className="space-y-3">
+      <h2 id="past-sheets" className="font-display text-2xl font-bold">
+        Your score sheets
+      </h2>
+      <ul className="space-y-2">
+        {games.map((game) => {
+          const round = currentRound(game);
+          const winners = game.result?.winners.map((id) => game.players.find((p) => p.seatId === id)?.name);
+          return (
+            <li key={game.id} className="flex items-center gap-3 rounded-lg border bg-card p-3">
+              <div className="min-w-0 flex-1">
+                <p className="flex flex-wrap items-center gap-2 font-medium">
+                  <span className="truncate">{game.players.map((p) => p.name).join(', ')}</span>
+                  <ManualBadge />
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  {when(game.startedAt)},{' '}
+                  {round === null ? `won by ${winners?.join(' and ')}` : `round ${round + 1} of ${ROUNDS}`}
+                </p>
+              </div>
+              <Button asChild size="sm">
+                <Link to={`/scorecard/${game.id}`}>{round === null ? 'View' : 'Continue'}</Link>
+              </Button>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                aria-label="Delete this score sheet"
+                onClick={() => {
+                  if (!window.confirm('Delete this score sheet?')) return;
+                  deleteScorecard(game.id);
+                  setGames(listScorecards());
+                }}
+              >
+                <Trash2 />
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+export function ScorecardSetupRoute() {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const from = params.get('from');
+  const [names, setNames] = useState<string[]>(() => {
+    const previous = from ? getScorecard(from) : undefined;
+    return previous ? previous.players.map((p) => p.name) : ['', ''];
+  });
+  const [first, setFirst] = useState(() => {
+    const previous = from ? getScorecard(from) : undefined;
+    // With the same players, the deal moves on to the next person.
+    return previous ? (previous.firstDealer + 1) % previous.players.length : 0;
+  });
+  const [problem, setProblem] = useState<string | null>(null);
+  const filled = names.map((n) => n.trim()).filter(Boolean);
+
+  const update = (next: string[]) => {
+    setNames(next);
+    setProblem(null);
+    if (first >= next.length) setFirst(0);
+  };
+  const move = (i: number, by: number) => {
+    const next = [...names];
+    [next[i], next[i + by]] = [next[i + by], next[i]];
+    if (first === i) setFirst(i + by);
+    else if (first === i + by) setFirst(i);
+    setNames(next);
+  };
+  const start = (e: FormEvent) => {
+    e.preventDefault();
+    if (filled.length < 2) return setProblem('Enter at least two names.');
+    if (new Set(filled.map((n) => n.toLowerCase())).size !== filled.length) {
+      return setProblem('Give each player a different name.');
+    }
+    // The dealer is picked from the list with blanks in it.
+    const dealerName = names[first]?.trim();
+    const game = createGame(filled, Math.max(0, filled.indexOf(dealerName)));
+    if (!saveScorecard(game)) return setProblem('This browser would not save the sheet. Free some storage and try again.');
+    navigate(`/scorecard/${game.id}`);
+  };
+
+  return (
+    <main className="mx-auto max-w-lg space-y-8 gutter py-6">
+      <div className="space-y-2">
+        <h1 className="font-display text-3xl font-bold">Score a table game</h1>
+        <p className="text-muted-foreground">
+          Playing with real cards? Keep score here instead of on paper. It works offline and is saved on this device.
+        </p>
+      </div>
+      <form onSubmit={start} className="space-y-4">
+        <fieldset className="space-y-2">
+          <legend className="mb-1.5 text-sm font-medium">Players, in seating order</legend>
+          {names.map((name, i) => (
+            <div key={i} className="flex items-center gap-1">
+              <Input
+                aria-label={`Player ${i + 1}`}
+                placeholder={`Player ${i + 1}`}
+                value={name}
+                autoComplete="off"
+                enterKeyHint="next"
+                onChange={(e) => update(names.map((n, at) => (at === i ? e.target.value : n)))}
+              />
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label={`Move player ${i + 1} up`}
+                disabled={i === 0}
+                onClick={() => move(i, -1)}
+              >
+                <ArrowUp />
+              </Button>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label={`Move player ${i + 1} down`}
+                disabled={i === names.length - 1}
+                onClick={() => move(i, 1)}
+              >
+                <ArrowDown />
+              </Button>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                aria-label={`Remove player ${i + 1}`}
+                disabled={names.length <= 2}
+                onClick={() => update(names.filter((_, at) => at !== i))}
+              >
+                <X />
+              </Button>
+            </div>
+          ))}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={names.length >= MAX_PLAYERS}
+            onClick={() => update([...names, ''])}
+          >
+            Add a player
+          </Button>
+        </fieldset>
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium">First dealer</span>
+          <NativeSelect value={first} onChange={(e) => setFirst(Number(e.target.value))}>
+            {names.map((name, i) => (
+              <option key={i} value={i}>
+                {name.trim() || `Player ${i + 1}`}
+              </option>
+            ))}
+          </NativeSelect>
+        </label>
+        {problem && (
+          <p role="alert" className="text-sm text-destructive">
+            {problem}
+          </p>
+        )}
+        <Button type="submit" size="lg">
+          Start the sheet
+        </Button>
+      </form>
+      <PastGames />
+    </main>
+  );
+}
+
+function ScoreCell({
+  game,
+  round,
+  seat,
+  column,
+  onScore,
+  onFocusRound,
+}: {
+  game: ManualGame;
+  round: number;
+  seat: string;
+  column: number;
+  onScore: (score: number | null) => void;
+  onFocusRound: () => void;
+}) {
+  const stored = game.rounds[round].scores[seat];
+  const out = game.rounds[round].wentOut?.includes(seat);
+  const [text, setText] = useState(stored === undefined ? '' : String(stored));
+  const [bad, setBad] = useState(false);
+  useEffect(() => setText(stored === undefined ? '' : String(stored)), [stored]);
+  const player = game.players.find((p) => p.seatId === seat)?.name;
+
+  const commit = () => {
+    if (text.trim() === '') {
+      if (stored !== undefined) onScore(null);
+      return setBad(false);
+    }
+    const score = parseScore(text);
+    if (score === null) return setBad(true);
+    setBad(false);
+    if (score !== stored) onScore(score);
+  };
+  const next = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    commit();
+    const players = game.players.length;
+    const at = round * players + column + 1;
+    const target = document.querySelector<HTMLInputElement>(
+      `[data-cell="${Math.floor(at / players)}-${at % players}"]`,
+    );
+    if (target) target.focus();
+    else e.currentTarget.blur();
+  };
+
+  return (
+    <td className="p-1">
+      <div className="relative">
+        <input
+          data-cell={`${round}-${column}`}
+          aria-label={`${player}, round ${round + 1}`}
+          aria-invalid={bad || undefined}
+          inputMode="numeric"
+          pattern="[0-9]*"
+          enterKeyHint="next"
+          autoComplete="off"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={commit}
+          onKeyDown={next}
+          onFocus={(e) => {
+            onFocusRound();
+            e.currentTarget.select();
+          }}
+          className={cn(
+            'h-10 w-full min-w-12 rounded-md border border-input bg-card px-2 text-center text-base tabular-nums outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 touch:h-11',
+            bad && 'border-destructive',
+            out && 'pr-5 font-semibold',
+          )}
+        />
+        {out && (
+          <Crown
+            aria-label="Went out"
+            className="pointer-events-none absolute top-1/2 right-1.5 size-3.5 -translate-y-1/2 text-amber-500"
+          />
+        )}
+      </div>
+    </td>
+  );
+}
+
+function FinalStandings({ game }: { game: ManualGame }) {
+  const table = standings(game);
+  const winners = table.filter((s) => s.place === 1);
+  return (
+    <section aria-labelledby="standings" className="space-y-3 rounded-xl bg-felt p-5 text-felt-foreground">
+      <h2 id="standings" className="font-display text-3xl font-bold">
+        {winners.length > 1
+          ? `A tie: ${winners.map((w) => w.name).join(' and ')} win`
+          : `${winners[0].name} wins`}
+      </h2>
+      <ol className="space-y-1">
+        {table.map((s) => (
+          <li key={s.seatId} className="flex justify-between gap-4 tabular-nums">
+            <span>
+              {s.place}. {s.name}
+            </span>
+            <span className="font-semibold">{s.total}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="text-sm opacity-80">Fix any score in the sheet below and the standings follow.</p>
+    </section>
+  );
+}
+
+export function ScorecardGameRoute() {
+  const { id = '' } = useParams();
+  const navigate = useNavigate();
+  const [game, setGame] = useState(() => getScorecard(id));
+  const [history, setHistory] = useState<ManualGame[]>([]);
+  const [saved, setSaved] = useState(true);
+  const [focused, setFocused] = useState<number | null>(null);
+
+  useEffect(() => {
+    setGame(getScorecard(id));
+    setHistory([]);
+  }, [id]);
+
+  if (!game) {
+    return (
+      <main className="gutter mx-auto max-w-lg py-6">
+        <h1 className="font-display text-3xl font-bold">There is no score sheet here</h1>
+        <p className="mt-2">
+          It may have been deleted, or saved in another browser.{' '}
+          <Link to="/scorecard" className="underline underline-offset-4">
+            Start a new sheet
+          </Link>
+        </p>
+      </main>
+    );
+  }
+
+  const change = (next: ManualGame) => {
+    if (next === game) return;
+    setHistory((h) => [...h.slice(-99), game]);
+    setGame(next);
+    setSaved(saveScorecard(next));
+  };
+  const undo = () => {
+    const previous = history.at(-1);
+    if (!previous) return;
+    setHistory(history.slice(0, -1));
+    setGame(previous);
+    setSaved(saveScorecard(previous));
+  };
+
+  const live = currentRound(game);
+  const active = focused ?? live;
+  const sum = totals(game);
+  const ahead = leaders(game);
+  const finished = live === null;
+
+  return (
+    <main className="mx-auto max-w-5xl space-y-5 gutter py-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 font-display text-3xl font-bold">
+            Score sheet <ManualBadge />
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Started {when(game.startedAt)}.{' '}
+            {live === null ? 'All eleven rounds are in.' : `Round ${live + 1}: ${dealer(game, live).name} deals.`}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" size="sm" onClick={undo} disabled={history.length === 0}>
+            <Undo2 /> Undo
+          </Button>
+          <Button asChild variant="outline" size="sm">
+            <Link to={`/scorecard?from=${game.id}`}>New game, same players</Link>
+          </Button>
+        </div>
+      </div>
+      {!saved && (
+        <p role="alert" className="text-sm text-destructive">
+          This browser would not save the sheet. Keep the page open, or free some storage.
+        </p>
+      )}
+
+      {finished && <FinalStandings game={game} />}
+
+      {active !== null && (
+        <section aria-label="This round" className="space-y-2 rounded-xl border bg-card p-3">
+          <p className="text-sm">
+            <span className="font-semibold">Round {active + 1}</span>: {wildCard(active)}s wild, {handSize(active)}{' '}
+            cards, {dealer(game, active).name} deals. Who went out?
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {game.players.map((p) => (
+              <Button
+                key={p.seatId}
+                size="sm"
+                variant={game.rounds[active].wentOut?.includes(p.seatId) ? 'default' : 'outline'}
+                onClick={() => change(markWentOut(game, active, p.seatId))}
+              >
+                <Crown /> {p.name}
+              </Button>
+            ))}
+            <Button
+              size="sm"
+              variant="ghost"
+              disabled={Object.keys(game.rounds[active].scores).length === 0}
+              onClick={() => {
+                if (window.confirm(`Clear every score in round ${active + 1}?`)) change(clearRound(game, active));
+              }}
+            >
+              Clear round
+            </Button>
+          </div>
+        </section>
+      )}
+
+      <div className="overflow-x-auto rounded-xl border bg-card">
+        <table className="w-full border-collapse text-sm">
+          <thead>
+            <tr className="border-b">
+              <th scope="col" className="sticky left-0 bg-card p-2 text-left font-medium">
+                Wild
+              </th>
+              {game.players.map((p) => (
+                <th key={p.seatId} scope="col" className="p-2 text-center font-semibold">
+                  <span className="inline-flex items-center gap-1">
+                    {ahead.includes(p.seatId) && <Crown aria-label="Leading" className="size-4 text-amber-500" />}
+                    {p.name}
+                  </span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {game.rounds.map((_, r) => (
+              <tr
+                key={r}
+                className={cn('border-b last:border-0', r === active && 'bg-accent/60', r === live && 'font-medium')}
+              >
+                <th scope="row" className="sticky left-0 bg-inherit p-2 text-left font-normal">
+                  <span className="block font-display text-xl leading-none font-bold">{wildCard(r)}</span>
+                  <span className="block max-w-20 truncate text-xs text-muted-foreground">
+                    {dealer(game, r).name}
+                  </span>
+                </th>
+                {game.players.map((p, c) => (
+                  <ScoreCell
+                    key={p.seatId}
+                    game={game}
+                    round={r}
+                    seat={p.seatId}
+                    column={c}
+                    onScore={(score) => change(setScore(game, r, p.seatId, score))}
+                    onFocusRound={() => setFocused(r)}
+                  />
+                ))}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="border-t-2">
+              <th scope="row" className="sticky left-0 bg-card p-2 text-left">
+                Total
+              </th>
+              {game.players.map((p) => (
+                <td
+                  key={p.seatId}
+                  className={cn(
+                    'p-2 text-center font-display text-xl font-bold tabular-nums',
+                    ahead.includes(p.seatId) && 'text-amber-600 dark:text-amber-400',
+                  )}
+                >
+                  {sum[p.seatId]}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <p className="text-sm text-muted-foreground">
+        Lowest total after eleven rounds wins. The dealer shown under each wild card deals that round. Press Enter to move
+        to the next score.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline">
+          <Link to="/scorecard">All score sheets</Link>
+        </Button>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            if (!window.confirm('Delete this score sheet?')) return;
+            deleteScorecard(game.id);
+            navigate('/scorecard');
+          }}
+        >
+          <Trash2 /> Delete
+        </Button>
+      </div>
+    </main>
+  );
+}

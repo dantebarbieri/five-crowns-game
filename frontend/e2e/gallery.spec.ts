@@ -20,7 +20,7 @@ const running = (page: Page) =>
 for (const deck of DECKS) {
   test(`every pictured card moves once, ${deck}`, async ({ page }) => {
     await useDeck(page, deck);
-    await page.goto('/gallery');
+    await page.goto('./gallery');
     const cards = page.locator('#pictures').getByRole('button');
     await expect(cards).toHaveCount(17);
     await recordGestures(page);
@@ -40,7 +40,7 @@ for (const deck of DECKS) {
   test(`reduced motion keeps pictures still, ${deck}`, async ({ page }) => {
     await useDeck(page, deck);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto('/gallery');
+    await page.goto('./gallery');
     await recordGestures(page);
     await page.locator('#pictures').getByRole('button').first().click();
     await page.waitForTimeout(500);

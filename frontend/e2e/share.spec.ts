@@ -1,21 +1,22 @@
 import { expect, test, type Page } from '@playwright/test';
-import { signIn } from './accounts-stub';
+import { ROBIN, signIn } from './accounts-stub';
 import { audit } from './audit';
 
 // The site in front of `share-server`, where accounts are switched on.
-const site = `http://localhost:${process.env.SHARE_WEB_PORT ?? 5283}`;
+const site = `http://localhost:${process.env.SHARE_WEB_PORT ?? 5283}/fivecrowns/`;
 test.use({ baseURL: site });
 
 interface Finished {
   id: string;
   code: string;
+  account: string;
   session: string;
   token: string;
 }
 
 async function finishedGame(page: Page): Promise<Finished> {
-  const game = (await (await page.request.post('/api/test/game')).json()) as Finished;
-  await signIn(page, 'full', game.token);
+  const game = (await (await page.request.post('./api/test/game')).json()) as Finished;
+  await signIn(page, 'full', game);
   return game;
 }
 
@@ -24,13 +25,13 @@ const link = (page: Page) => page.getByRole('textbox', { name: 'Link to this gam
 
 test('a player shares a replay, someone without an account watches it, and the player stops', async ({ page, browser }) => {
   const game = await finishedGame(page);
-  await page.goto(`/replay/${game.id}`);
+  await page.goto(`./replay/${game.id}`);
   await page.getByRole('button', { name: 'Share replay' }).click();
   const dialog = page.getByRole('dialog', { name: 'Share replay' });
   await expect(dialog).toContainText('see every hand');
   await expect(link(page)).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Make a link' }).click();
-  await expect(link(page)).toHaveValue(new RegExp(`^${site}/shared/[0-9a-f]{40}$`));
+  await expect(link(page)).toHaveValue(new RegExp(`^${site}shared/[0-9a-f]{40}$`));
   const url = await link(page).inputValue();
   expect(url).not.toContain(game.id);
   await expect(dialog.getByRole('button', { name: /^(Copy|Send) link$/ }).first()).toBeFocused();
@@ -70,10 +71,10 @@ test('the end of an online game offers the link, and copying works from one tap'
   if (browserName === 'chromium') await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   const game = await finishedGame(page);
   await page.addInitScript(
-    ([code, session]) => localStorage.setItem('five-crowns.rooms', JSON.stringify([[code, session]])),
-    [game.code, game.session],
+    (rooms) => localStorage.setItem('five-crowns.rooms', rooms),
+    JSON.stringify([[game.code, game.session, null, game.account]]),
   );
-  await page.goto(`/rooms/${game.code}`);
+  await page.goto(`./rooms/${game.code}`);
   await page.getByRole('button', { name: 'Share replay' }).click();
   await page.getByRole('button', { name: 'Make a link' }).click();
   const url = await link(page).inputValue();
@@ -92,7 +93,7 @@ test('the share sheet opens within the tap where a phone has one', async ({ page
       Object.assign(window, { shared: { ...data, active: navigator.userActivation?.isActive } });
     };
   });
-  await page.goto(`/replay/${game.id}`);
+  await page.goto(`./replay/${game.id}`);
   await page.getByRole('button', { name: 'Share replay' }).click();
   await page.getByRole('button', { name: 'Make a link' }).click();
   const url = await link(page).inputValue();
@@ -105,17 +106,17 @@ test('the share sheet opens within the tap where a phone has one', async ({ page
 });
 
 test('no button where sharing cannot work', async ({ page }) => {
-  const game = (await (await page.request.post('/api/test/game')).json()) as Finished;
-  await signIn(page, 'full', 'not-a-player');
+  const game = (await (await page.request.post('./api/test/game')).json()) as Finished;
+  await signIn(page, 'full', { ...game, token: 'not-a-player' });
   const answer = page.waitForResponse(/\/share$/);
-  await page.goto(`/replay/${game.id}`);
+  await page.goto(`./replay/${game.id}`);
   expect((await answer).status()).toBe(404);
   await expect(page.getByRole('button', { name: 'Share replay' })).toHaveCount(0);
 });
 
 test('a replay from another version is explained', async ({ page }) => {
   await page.route('**/api/shared/*', (route) => route.fulfill({ status: 422, body: 'Other version' }));
-  await page.goto(`/shared/${'0'.repeat(40)}`);
+  await page.goto(`./shared/${'0'.repeat(40)}`);
   await expect(heading(page, 'This replay cannot be played here')).toBeVisible();
 });
 
@@ -129,7 +130,7 @@ test('sharing fits the smallest phone, light and dark', async ({ page }, { proje
       await expect.poll(() => page.evaluate(audit)).toEqual([]);
     }
   };
-  await page.goto(`/replay/${game.id}`);
+  await page.goto(`./replay/${game.id}`);
   await page.getByRole('button', { name: 'Share replay' }).click();
   await fits();
   await page.getByRole('button', { name: 'Make a link' }).click();
@@ -142,4 +143,54 @@ test('sharing fits the smallest phone, light and dark', async ({ page }, { proje
   await page.goto(url.slice(0, -1));
   await expect(heading(page, 'This link does not work any more')).toBeVisible();
   await fits();
+});
+
+test('a suspended account loses its links and cannot make new ones', async ({ page, browser }) => {
+  const game = (await (await page.request.post('./api/test/game')).json()) as Finished;
+  const service = await signIn(page, 'full', game);
+  await page.goto(`./replay/${game.id}`);
+  await page.getByRole('button', { name: 'Share replay' }).click();
+  await page.getByRole('button', { name: 'Make a link' }).click();
+  const url = await link(page).inputValue();
+  await page.request.post(`./api/test/suspend/${game.account}`);
+  service.account = null;
+
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  const visitor = await context.newPage();
+  await visitor.goto(url);
+  await expect(heading(visitor, 'This link does not work any more')).toBeVisible();
+  await context.close();
+  await page.getByRole('button', { name: 'Stop sharing' }).click();
+  await expect(page.getByRole('alert')).toContainText('Sign in again to share this game');
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Share replay' })).toHaveCount(0);
+});
+
+test('while accounts cannot be checked, sharing waits', async ({ page }) => {
+  const game = await finishedGame(page);
+  let busy = true;
+  await page.route('**/share', (route) =>
+    busy ? route.fulfill({ status: 503, body: 'accounts_unreachable' }) : route.continue(),
+  );
+  await page.goto(`./replay/${game.id}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'Replay' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Share replay' })).toHaveCount(0);
+  busy = false;
+  await page.getByRole('button', { name: 'Share replay' }).click({ timeout: 30_000 });
+  busy = true;
+  await page.getByRole('button', { name: 'Make a link' }).click();
+  await expect(page.getByRole('alert')).toContainText('cannot be checked right now');
+  await expect(page.getByRole('button', { name: 'Make a link' })).toBeEnabled();
+});
+
+test('someone signed out is asked to sign in for a private replay, and comes back to it', async ({ page }) => {
+  const game = (await (await page.request.post('./api/test/game')).json()) as Finished;
+  const service = await signIn(page, null, game);
+  await page.goto(`./replay/${game.id}`);
+  await expect(page.getByRole('alert')).toContainText('sign in with that one');
+  const back = new URL((await page.getByRole('main').getByRole('link', { name: 'Sign in' }).getAttribute('href'))!);
+  expect(back.searchParams.get('return_to')).toBe(`/fivecrowns/replay/${game.id}`);
+  service.account = { ...ROBIN, id: game.account };
+  await page.reload();
+  await expect(page.getByText(/^Best arrangement/).first()).toBeVisible();
 });

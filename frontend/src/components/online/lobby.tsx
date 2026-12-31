@@ -6,6 +6,7 @@ import { BotOptions, Levels } from '@/components/levels';
 import { Button } from '@/components/ui/button';
 import { Choice, NativeSelect } from '@/components/ui/field';
 import { ruleSet, ruleSets } from '@/lib/engine';
+import { BASE } from '@/lib/paths';
 import { RULES_TEXT } from '@/lib/rules-text';
 import type { ClientMessage, RoomState } from '@/lib/server';
 
@@ -15,7 +16,7 @@ const TIMERS = [null, 30, 60, 90, 120, 180];
 
 function ShareLink({ code }: { code: string }) {
   const [copied, setCopied] = useState(false);
-  const url = `${window.location.origin}/rooms/${code}`;
+  const url = `${window.location.origin}${BASE}/rooms/${code}`;
   const share = async () => {
     try {
       if (navigator.share && window.matchMedia('(pointer: coarse)').matches) {

@@ -144,7 +144,7 @@ test('a mouse opens it by being there, and a click keeps it', async ({ page, has
   await expect(bubble(page)).toHaveCount(0);
 
   // A badge that scrolls to a mouse that does not move stays shut too.
-  await page.goto('/play');
+  await page.goto('./play');
   await page.setViewportSize({ width: 1000, height: 500 });
   await expect(badges(page)).toHaveCount(3);
   const box = (await badges(page).first().boundingBox())!;
@@ -233,7 +233,7 @@ test('setup, results and scores have it too', async ({ page, hasTouch }) => {
   await prepare(page, 'aunt_janet', crowd(4));
   if (hasTouch) await page.setViewportSize({ width: 320, height: 568 });
   const reachable = async () => hasTouch && expect(await tooSmall(page)).toEqual([]);
-  await page.goto('/play');
+  await page.goto('./play');
   await expect(badges(page)).toHaveCount(3);
   await reachable();
   await press(badges(page).first());
@@ -271,7 +271,7 @@ test('it goes when the device goes to the next person', async ({ page }) => {
 });
 
 test('the lobby has it, and the bubble goes with its seat', async ({ page }) => {
-  await page.goto('/online');
+  await page.goto('./online');
   await page.getByRole('combobox', { name: 'Seats' }).selectOption('4');
   await page.getByRole('button', { name: 'Start a table' }).click();
   await page.getByRole('button', { name: 'Fill open seats with bots' }).click();
@@ -312,7 +312,7 @@ test('a bot in the seat of someone who left, or may come back', async ({ page })
       send(String(m));
     });
   });
-  await page.goto('/online');
+  await page.goto('./online');
   await page.getByRole('combobox', { name: 'Seats' }).selectOption('7');
   await page.getByRole('button', { name: 'Start a table' }).click();
   await page.getByRole('button', { name: 'Fill open seats with bots' }).click();
@@ -349,11 +349,11 @@ test('a bot in the seat of someone who left, or may come back', async ({ page })
 
 test.describe('replays', () => {
   // The site in front of `share-server`, where accounts are switched on.
-  test.use({ baseURL: `http://localhost:${process.env.SHARE_WEB_PORT ?? 5283}` });
+  test.use({ baseURL: `http://localhost:${process.env.SHARE_WEB_PORT ?? 5283}/fivecrowns/` });
 
   test('a replay and its public copy mark bots, and the copy keeps names hidden', async ({ page, hasTouch }) => {
-    const game = await (await page.request.post('/api/test/game')).json();
-    await signIn(page, 'full', game.token);
+    const game = await (await page.request.post('./api/test/game')).json();
+    await signIn(page, 'full', game);
     if (hasTouch) await page.setViewportSize({ width: 320, height: 568 });
     // As if Benedict had left, and a bot had finished the game for him.
     const left = (bundle: { seats: object[] }) => Object.assign(bundle.seats[1], { bot_strategy: 'Greedy', forfeited: true });
@@ -380,7 +380,7 @@ test.describe('replays', () => {
       await page.getByText('Scores so far').click();
       await expect(page.getByRole('button', { name: label })).toHaveCount(2);
     };
-    await page.goto(`/replay/${game.id}`);
+    await page.goto(`./replay/${game.id}`);
     await check('Benedict');
 
     await page.getByRole('button', { name: 'Share replay' }).click();

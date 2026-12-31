@@ -154,7 +154,8 @@ pub struct RoomLobbyState {
     /// Rated games play without hints.
     pub hints_locked: bool,
     pub turn_timer_secs: Option<u64>,
-    /// Key of the last finished game, for `GET /api/replays/{ref}`.
+    /// Key of the last finished game, for `GET /api/replays/{ref}`. Left out for
+    /// someone who may not see it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_replay_ref: Option<String>,
     /// How the current or last game reports to accounts.
@@ -225,7 +226,7 @@ pub struct RoomInfoResponse {
 pub struct MetaResponse {
     pub engine_rev: u32,
     pub rules: Vec<RulesMeta>,
-    /// Present only when accounts are enabled; browsers sign in at `public_url`.
+    /// Present only when accounts are enabled.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub accounts: Option<AccountsMeta>,
 }
@@ -239,6 +240,7 @@ pub struct RulesMeta {
 
 #[derive(Debug, Serialize)]
 pub struct AccountsMeta {
+    /// Who issues the tokens. Browsers find accounts at `/accounts` on their own host.
     pub public_url: String,
     pub rules_version: String,
     pub pools: Vec<PoolMeta>,

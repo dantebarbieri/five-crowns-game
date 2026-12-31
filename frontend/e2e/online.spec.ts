@@ -1,44 +1,6 @@
-import { expect, test, type Browser, type Page } from '@playwright/test';
-import { hand, openDeck, settled, takeTurn, tracker } from './helpers';
+import { expect, test, type Page } from '@playwright/test';
+import { hand, myTurn, openTable, over, person, round, settled, sit, start, tracker } from './helpers';
 
-/** A person with their own browser. */
-async function person(browser: Browser, name: string, reducedMotion: 'reduce' | 'no-preference' = 'reduce') {
-  const context = await browser.newContext({ reducedMotion });
-  await context.addInitScript((who) => {
-    localStorage.setItem('five-crowns.name', who);
-    if (!localStorage.getItem('five-crowns.settings')) {
-      localStorage.setItem('five-crowns.settings', '{"speed":"instant"}');
-    }
-  }, name);
-  const page = await context.newPage();
-  const urls: string[] = [];
-  page.on('request', (r) => urls.push(r.url()));
-  const sent: string[] = [];
-  page.on('websocket', (ws) => {
-    urls.push(ws.url());
-    ws.on('framesent', (frame) => sent.push(String(frame.payload)));
-  });
-  return { page, context, urls, sent };
-}
-
-async function openTable(page: Page, rules: string, seats: number) {
-  await page.goto('/online');
-  await page.getByText(rules, { exact: true }).first().click();
-  await page.getByRole('combobox', { name: 'Seats' }).selectOption(String(seats));
-  await page.getByRole('button', { name: 'Start a table' }).click();
-  await page.waitForURL(/\/rooms\/.+/);
-  return page.url().split('/').at(-1)!;
-}
-
-async function sit(page: Page, code: string) {
-  await page.goto(`/rooms/${code}`);
-  await page.getByRole('button', { name: 'Take a seat' }).click();
-  await expect(page.getByText('(you)')).toBeVisible();
-}
-
-const start = (page: Page) => page.getByRole('button', { name: 'Deal the first round' }).click();
-const myTurn = (page: Page) => openDeck(page).count();
-const ready = (page: Page) => page.getByRole('button', { name: /^Ready for round/ });
 /** The round on screen, or 0 between rounds. */
 const roundOf = async (page: Page) => {
   if (!(await hand(page).count())) return 0;
@@ -61,50 +23,36 @@ for (const rules of ['Standard', "Aunt Janet's Rules"]) {
     await expect(hand(ann.page)).toHaveCount(3);
     await expect(hand(ben.page)).toHaveCount(3);
 
-    const over = ann.page.getByRole('heading', { name: /wins?$|share the win/ });
     const progress = tracker(`two people, ${rules}`);
     let dropped = false;
-    while (!(await over.isVisible())) {
-      let moved = false;
-      for (const { page } of [ann, ben]) {
-        if (await ready(page).isVisible()) {
-          await ready(page).click();
-          await expect(ready(page)).toBeHidden();
-          moved = true;
-        } else if (await myTurn(page)) {
-          await takeTurn(page);
-          await progress.turn(page);
-          await expect.poll(() => myTurn(page), { intervals: [20] }).toBe(0);
-          moved = true;
-        }
-      }
+    while (!(await over(ann.page).isVisible())) {
+      await round([ann.page, ben.page], progress.turn);
       // Ben leaves on Ann's turn, from round 3 on, while he still holds his cards: a hand
       // that is laid down is not in front of him any more.
-      const round = await roundOf(ben.page);
+      const now = await roundOf(ben.page);
       if (
         !dropped &&
-        round >= 3 &&
+        now >= 3 &&
         (await myTurn(ann.page)) &&
         !(await ann.page.getByText(/^Your last turn/).isVisible())
       ) {
         dropped = true;
-        await expect(hand(ben.page)).toHaveCount(round + 2);
+        await expect(hand(ben.page)).toHaveCount(now + 2);
         const before = await cardKeys(ben.page);
         await ben.page.close();
         await expect(ann.page.getByText('Offline')).toBeVisible();
         ben.page = await ben.context.newPage();
-        await ben.page.goto('/online');
+        await ben.page.goto('./online');
         await ben.page.getByRole('link', { name: `Return to table ${code}` }).click();
-        await expect(hand(ben.page)).toHaveCount(round + 2);
+        await expect(hand(ben.page)).toHaveCount(now + 2);
         expect(await cardKeys(ben.page)).toEqual(before);
         await expect(ann.page.getByText('Offline')).toHaveCount(0);
       }
-      if (!moved) await ann.page.waitForTimeout(20);
     }
     progress.done();
     expect(dropped).toBe(true);
-    await expect(over).toBeVisible();
-    await expect(ben.page.getByRole('heading', { name: /wins?$|share the win/ })).toBeVisible();
+    await expect(over(ann.page)).toBeVisible();
+    await expect(over(ben.page)).toBeVisible();
 
     await ben.page.getByRole('link', { name: 'Watch the replay' }).click();
     await ben.page.waitForURL(/\/replay\/.+/);
@@ -152,7 +100,7 @@ test('a table with bots, hints off, and someone watching', async ({ browser }) =
   await expect(hand(ann.page)).toHaveCount(3);
   await expect(ann.page.getByRole('button', { name: 'Suggest melds' })).toHaveCount(0);
 
-  await eve.page.goto(`/rooms/${code}`);
+  await eve.page.goto(`./rooms/${code}`);
   await eve.page.getByRole('button', { name: 'Just watch' }).click();
   await expect(eve.page.getByText('You are watching.')).toBeVisible();
   await expect(eve.page.getByRole('group', { name: 'Your hand' })).toHaveCount(0);
@@ -165,7 +113,7 @@ test('a table with bots, hints off, and someone watching', async ({ browser }) =
 });
 
 test('the table can be sent again while cards are moving', async ({ browser }) => {
-  const ann = await person(browser, 'Ann', 'no-preference');
+  const ann = await person(browser, 'Ann', { reducedMotion: 'no-preference' });
   const problems: string[] = [];
   ann.page.on('pageerror', (e) => problems.push(e.message));
   ann.page.on('console', (m) => m.type() === 'error' && problems.push(m.text()));
@@ -220,7 +168,7 @@ test('the table can be sent again while cards are moving', async ({ browser }) =
 });
 
 test('a party link brings everyone to one table', async ({ browser }) => {
-  const link = `/party/${crypto.randomUUID()}`;
+  const link = `./party/${crypto.randomUUID()}`;
   const [ann, ben, eve] = await Promise.all(['Ann', 'Ben', 'Eve'].map((name) => person(browser, name)));
   await Promise.all([ann.page.goto(`${link}#name=Mom`), ben.page.goto(link)]);
   for (const { page } of [ann, ben]) {
@@ -249,7 +197,7 @@ test('a party link brings everyone to one table', async ({ browser }) => {
 });
 
 test('someone whose seat was freed while they were away is seated again', async ({ browser }) => {
-  const link = `/party/${crypto.randomUUID()}`;
+  const link = `./party/${crypto.randomUUID()}`;
   const [ann, ben] = await Promise.all(['Ann', 'Ben'].map((name) => person(browser, name)));
   await ann.page.goto(link);
   await expect(ann.page.getByText('(you)')).toBeVisible();
@@ -287,7 +235,7 @@ test('the host can remove someone, who is told why', async ({ browser }) => {
   await expect(ben.page.getByRole('heading', { name: 'You are not at this table' })).toBeVisible();
   await ben.page.getByRole('button', { name: 'Try to join again' }).click();
   await expect(ben.page.getByRole('button', { name: 'Take a seat' })).toBeVisible();
-  await ben.page.goto('/rooms/NOSUCH');
+  await ben.page.goto('./rooms/NOSUCH');
   await expect(ben.page.getByRole('alert')).toContainText('There is no room with that code');
   await ann.context.close();
   await ben.context.close();

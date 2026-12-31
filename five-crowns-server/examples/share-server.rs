@@ -7,7 +7,7 @@ mod common;
 use std::net::SocketAddr;
 use std::sync::Arc;
 
-use axum::extract::State;
+use axum::extract::{Path, State};
 use axum::routing::post;
 use axum::{Json, Router};
 use common::{add_bots, instant, new_state, play_to_end};
@@ -23,7 +23,7 @@ use game_accounts::{
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-const ISSUER: &str = "https://accounts.test";
+const ISSUER: &str = "https://games.danteb.com";
 
 struct Table {
     state: AppState,
@@ -36,7 +36,7 @@ async fn finished_game(State(table): State<Arc<Table>>) -> Json<Value> {
     let now = unix_now();
     let token = table.fake.issuer.issue(&AccessClaims {
         iss: ISSUER.into(),
-        sub: Uuid::from_u128(0x4000_8000_0000_0000_0001),
+        sub: Uuid::new_v4(),
         sid: Uuid::new_v4(),
         aud: "fivecrowns".into(),
         kind: AccountKind::Full,
@@ -60,7 +60,20 @@ async fn finished_game(State(table): State<Arc<Table>>) -> Json<Value> {
     }
     let id = room.lock().await.local_ref.clone();
     play_to_end(&room).await;
-    Json(json!({ "id": id, "code": code, "session": session.as_str(), "token": token }))
+    Json(json!({
+        "id": id,
+        "code": code,
+        "session": session.as_str(),
+        "account": robin.id,
+        "token": token,
+    }))
+}
+
+async fn suspend(State(table): State<Arc<Table>>, Path(account_id): Path<Uuid>) {
+    let event = AccountsEvent::Suspended { account_id };
+    let envelope = EventEnvelope { seq: 0, event };
+    let client = &table.accounts.client;
+    client.apply_event(envelope, unix_now()).await.unwrap();
 }
 
 #[tokio::main]
@@ -104,6 +117,7 @@ async fn main() {
     });
     let test = Router::new()
         .route("/api/test/game", post(finished_game))
+        .route("/api/test/suspend/{account}", post(suspend))
         .with_state(table);
     let app = build_app(state, None).merge(test);
     let listener = tokio::net::TcpListener::bind(("127.0.0.1", port))

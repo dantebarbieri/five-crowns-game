@@ -18,8 +18,13 @@ pub const MAX_SPECTATORS: usize = 30;
 /// Messages one socket may send per [`MESSAGE_WINDOW`]. Play needs a few a second at most.
 pub const MAX_MESSAGES: usize = 100;
 pub const MESSAGE_WINDOW: Duration = Duration::from_secs(10);
-/// Rooms one address may create, and joins it may try, per [`IP_WINDOW`].
-pub const MAX_CREATES: usize = 30;
+/// Rooms one address may create, and joins it may try, per [`IP_WINDOW`]. The browser
+/// tests all come from one address.
+pub const MAX_CREATES: usize = if cfg!(feature = "fixed-deal") {
+    1000
+} else {
+    30
+};
 pub const MAX_JOINS: usize = 120;
 /// Replay links one address may turn on or off, and shared replays it may open.
 pub const MAX_SHARES: usize = 120;

@@ -5,7 +5,7 @@ edition = "2024"
 default-run = "five-crowns-server"
 
 [features]
-# Lets the browser tests choose the deal. Refuses to compile in a release build.
+# Lets the browser tests choose the deal and open many tables. Refuses to compile in a release build.
 fixed-deal = []
 
 [dependencies]
@@ -25,12 +25,12 @@ clap = { version = "4", features = ["derive", "env"] }
 futures = "0.3"
 sha2 = "0.10"
 rusqlite = { version = "0.32", features = ["bundled"] }
-game-accounts = { git = "https://github.com/dantebarbieri/game-accounts", rev = "3351d273cd5c78df09a1883f6301457b29683613" }
-game-ratings = { git = "https://github.com/dantebarbieri/game-accounts", rev = "3351d273cd5c78df09a1883f6301457b29683613" }
+game-accounts = { workspace = true }
+game-ratings = { workspace = true }
 
 [dev-dependencies]
 five-crowns-core = { path = "../five-crowns-core", features = ["test-support"] }
-game-accounts = { git = "https://github.com/dantebarbieri/game-accounts", rev = "3351d273cd5c78df09a1883f6301457b29683613", features = ["dev-fake"] }
+game-accounts = { workspace = true, features = ["dev-fake"] }
 tokio-tungstenite = "0.24"
 reqwest = { version = "0.12", default-features = false, features = ["json"] }
 tempfile = "3"

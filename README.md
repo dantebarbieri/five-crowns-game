@@ -53,7 +53,7 @@ Needs Rust, [wasm-pack](https://github.com/wasm-bindgen/wasm-pack), Node 24 and 
 cd frontend
 pnpm install
 pnpm wasm
-pnpm dev                                          # http://localhost:5183
+pnpm dev                                          # http://localhost:5183/fivecrowns/
 cargo run -p five-crowns-server -- --port 3101    # for online play, in another terminal
 ```
 
@@ -68,10 +68,13 @@ bash scripts/check-american-spelling.sh
 ## Run it with Docker
 
 ```bash
-docker compose up -d --build    # http://localhost:8080
+docker compose up -d --build    # http://localhost:8080/fivecrowns/
 ```
 
 The server keeps its games in the `/data` volume and resumes them after a restart.
+
+The site always lives under `/fivecrowns/`, on a host it shares with other games. A proxy in front
+removes that from every request, and `docker compose up` works without one.
 
 ### Shared accounts (optional)
 
@@ -82,7 +85,7 @@ is set, and a partial configuration stops the server at startup.
 | Variable | |
 |---|---|
 | `ACCOUNTS_INTERNAL_URL` | Where the server reaches the accounts service |
-| `ACCOUNTS_PUBLIC_URL` | Where browsers reach it |
+| `ACCOUNTS_PUBLIC_URL` | The address of the host that the site and accounts share, without a path |
 | `ACCOUNTS_GAME_ID` | `fivecrowns` |
 | `ACCOUNTS_CREDENTIAL_FILE` | File holding this game's credential |
 

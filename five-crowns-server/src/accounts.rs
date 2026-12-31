@@ -71,7 +71,8 @@ pub const TAKEOVER_STRATEGY: &str = "Greedy";
 
 pub struct Accounts {
     pub client: AccountsClient,
-    /// Browser-facing accounts origin, surfaced via `/api/meta`.
+    /// The bare origin of accounts, which issues the tokens. Reported in `/api/meta`,
+    /// but browsers find accounts on their own host.
     pub public_url: String,
     /// strategy name → bot account id.
     bots: RwLock<HashMap<String, Uuid>>,

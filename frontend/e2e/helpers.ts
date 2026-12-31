@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
 import { best_turn, initSync, LocalGame } from '../pkg/five_crowns_wasm.js';
 
 export interface TestSeat {
@@ -26,7 +26,7 @@ export async function prepare(page: Page, rules: string, seats: TestSeat[], sett
 }
 
 export async function deal(page: Page) {
-  await page.goto('/play');
+  await page.goto('./play');
   // The account bar can push the button away from under the first click.
   await expect(async () => {
     await page.getByRole('button', { name: 'Deal the first round' }).click({ timeout: 5000 });
@@ -156,10 +156,67 @@ export function endOfRound(rules: string, seats: TestSeat[], round: number): str
 }
 
 export async function openSave(page: Page, text: string) {
-  await page.goto('/play');
+  await page.goto('./play');
   await page
     .getByLabel('Save file')
     .setInputFiles({ name: 'game.json', mimeType: 'application/json', buffer: Buffer.from(text) });
   await page.getByRole('link', { name: 'Continue', exact: true }).first().click();
   await page.waitForURL(/\/play\/.+/);
+}
+
+/** A person with their own browser. */
+export async function person(browser: Browser, name: string, options: BrowserContextOptions = {}) {
+  const context = await browser.newContext({ reducedMotion: 'reduce', ...options });
+  await context.addInitScript((who) => {
+    localStorage.setItem('five-crowns.name', who);
+    if (!localStorage.getItem('five-crowns.settings')) {
+      localStorage.setItem('five-crowns.settings', '{"speed":"instant"}');
+    }
+  }, name);
+  const page = await context.newPage();
+  const urls: string[] = [];
+  page.on('request', (r) => urls.push(r.url()));
+  const sent: string[] = [];
+  page.on('websocket', (ws) => {
+    urls.push(ws.url());
+    ws.on('framesent', (frame) => sent.push(String(frame.payload)));
+  });
+  return { page, context, urls, sent };
+}
+
+export async function openTable(page: Page, rules: string, seats: number) {
+  await page.goto('./online');
+  await page.getByText(rules, { exact: true }).first().click();
+  await page.getByRole('combobox', { name: 'Seats' }).selectOption(String(seats));
+  await page.getByRole('button', { name: 'Start a table' }).click();
+  await page.waitForURL(/\/rooms\/.+/);
+  return page.url().split('/').at(-1)!;
+}
+
+export async function sit(page: Page, code: string) {
+  await page.goto(`./rooms/${code}`);
+  await page.getByRole('button', { name: 'Take a seat' }).click();
+  await expect(page.getByText('(you)')).toBeVisible();
+}
+
+export const start = (page: Page) => page.getByRole('button', { name: 'Deal the first round' }).click();
+export const myTurn = (page: Page) => openDeck(page).count();
+const ready = (page: Page) => page.getByRole('button', { name: /^Ready for round/ });
+export const over = (page: Page) => page.getByRole('heading', { name: /wins?$|share the win/ });
+/** Everyone does what is asked of them, once. `turned` hears of every turn taken. */
+export async function round(pages: Page[], turned?: (page: Page) => Promise<void>) {
+  let moved = false;
+  for (const page of pages) {
+    if (await ready(page).isVisible()) {
+      await ready(page).click();
+      await expect(ready(page)).toBeHidden();
+      moved = true;
+    } else if (await myTurn(page)) {
+      await takeTurn(page);
+      await turned?.(page);
+      await expect.poll(() => myTurn(page), { intervals: [20] }).toBe(0);
+      moved = true;
+    }
+  }
+  if (!moved) await pages[0].waitForTimeout(20);
 }

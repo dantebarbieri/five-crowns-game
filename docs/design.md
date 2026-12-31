@@ -268,7 +268,8 @@ the word. A shared replay says no more than its public copy does: "Playing for P
   its own `RoomState` and its own `GameView`. There is no broadcast to filter wrongly.
 - A person's sorted hand is saved for them alone and returned once per connection.
 - Replays exist only after a game ends. If anyone played with an account, only those
-  accounts may open it, and everyone else gets the same 404 as for an unknown game.
+  accounts may open it, and everyone else gets the same 404 as for an unknown game. The table
+  offers it only to them.
 - Seeds and hands are never logged and never sent to accounts.
 - The session token is sent in the first WebSocket message, never in a URL.
 - `tests/secrecy.rs` reshuffles all hidden cards under a running server and requires every
@@ -291,14 +292,13 @@ Someone who comes back to the lobby after their seat was freed goes through the 
 by themselves, once, under the same name. Someone the host removed while they were there
 does not.
 
-Copies of the site from before party links have a service worker that answers every address
-outside `/api/`, so they would say there is no page at the link. The same goes for shared
-replays, which came later. `party-takeover.js` replaces such a worker at once and loads the
-link again. It does this one time only; later updates ask first. It can go once nobody has a copy that old.
+The service worker never answers `/party/`, `/shared/` or `/api/`, so these links always open the
+newest version.
 
 ### Shared replays
 
-Anyone who played a finished game with an account can make a link to it, `/shared/<token>`.
+Anyone who played a finished game with an account can make a link to it, `/fivecrowns/shared/<token>`.
+Links from before the move to that address still open, because the old host redirects.
 The rules, the endpoints and how a deleted account ends its links are in
 [`replay-links.md`](https://github.com/dantebarbieri/game-accounts/blob/main/docs/replay-links.md)
 of game-accounts. The links are in the `replay_shares` table of `game.db`, which older
@@ -348,9 +348,10 @@ public one in `X-Forwarded-For`, so the server must sit behind a proxy that sets
 
 | Code | Meaning | The browser |
 |---|---|---|
-| 1008 | Bad first message, wrong account or too many messages | Tries three times, then explains |
+| 1008 | Bad first message, wrong account or too many messages | Tries three times with a new token, then explains |
 | 1012 | Server restarting | Reconnects after a second |
-| 4401 | Account signed out everywhere | Asks for the account |
+| 1013 | The account cannot be checked right now | Keeps the seat and tries again |
+| 4401 | Account signed out everywhere | Keeps the seat and asks for a sign-in |
 | 4404 | Room or seat gone | Stops |
 | 4409 | Seat opened elsewhere | Stops, and offers to take it back |
 
@@ -373,7 +374,24 @@ taken it waits in the browser, for the account that was connected here last. If 
 none, somebody else may have played it, so the next full account is asked. Every new connection sends what waits, and the end
 of the game says so when it has to wait.
 
+Accounts live at `/accounts` on the same host, and the page asks there who is signed in. Someone
+who is not plays casual games by name, and only becomes a guest by choosing to. Matchmaking,
+history and the list of one's tables need an account. A seat taken with one can only be opened by
+it; the browser remembers whose it is and asks for that sign-in. A bad token is refused with 401
+and never counts as a name. While the server cannot check tokens it answers 503 with
+`accounts_unreachable`, and the page waits and tries again. It never falls back to a name for
+someone it knows.
+
 ### Deployment
+
+The page lives at `/fivecrowns/` on a host it shares with other games and with accounts. The proxy
+in front removes `/fivecrowns` from every request, so nginx and the server see paths from the root.
+nginx also takes them with the prefix, for `docker compose` without that proxy. Its log leaves out
+whatever may be private in an address: queries, referrers and the tokens of shared replays.
+`scripts/check-frontend.sh` checks a running nginx.
+
+Names in the browser's storage start with `five-crowns.` and caches with `fivecrowns-`, because
+all games share both. Only `theme` is common to all of them.
 
 `docker/` builds two images. nginx serves the site and passes `/api/` to `backend:8080`.
 The server runs as 65534:65534 and keeps `game.db` in `/data`.
@@ -385,7 +403,7 @@ The server runs as 65534:65534 and keeps `game.db` in `/data`.
 | `STATE_DIR` | `/data` | Without it, games are lost on a restart |
 | `ADMIN_ADDR` | `127.0.0.1:9090` | Used by `game-admin`. Empty turns it off |
 | `RUST_LOG` | `five_crowns_server=info,tower_http=info` | |
-| `ACCOUNTS_INTERNAL_URL`, `ACCOUNTS_PUBLIC_URL`, `ACCOUNTS_GAME_ID`, `ACCOUNTS_CREDENTIAL_FILE` | unset | All are needed for accounts |
+| `ACCOUNTS_INTERNAL_URL`, `ACCOUNTS_PUBLIC_URL`, `ACCOUNTS_GAME_ID`, `ACCOUNTS_CREDENTIAL_FILE` | unset | All are needed for accounts. The public one is the bare address of the host, without a path |
 
 `game-admin` in the backend image offers `quiesce [--ttl S]`, `release`, `status`,
 `drain on|off`, `check-compat [--state-dir DIR] [--json]` and
@@ -489,6 +507,8 @@ themes and for fit with text at 200%. A stand-in for the accounts
 service covers matchmaking and history; the server's own tests use the accounts
 crate's test double. So does `examples/share-server.rs`, a second server on port 3201 behind
 its own copy of the site on 5283, where the tests of shared replays make real links.
+`site.spec.ts` opens the built app behind a proxy like the real one, beside another game. Set
+`FRONTEND` to take it from a running nginx.
 `node scripts/shots.mjs` retakes the review screenshots.
 
 `e2e/audit.ts` measures a page for things that overlap, stick out, are cut off, too small to

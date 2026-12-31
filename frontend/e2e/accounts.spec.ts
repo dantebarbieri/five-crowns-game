@@ -157,6 +157,8 @@ test('someone signed out plays by name, and never becomes a guest unasked', asyn
   const headers: (string | undefined)[] = [];
   page.on('request', (r) => r.url().includes('/fivecrowns/api/rooms') && headers.push(r.headers().authorization));
   await page.goto('./');
+  // It moves everything below it when it appears.
+  await expect(page.getByText('Not signed in')).toBeVisible();
   await page.getByRole('link', { name: 'Play online' }).first().click();
   const match = page.getByRole('region', { name: 'Find a match' });
   await expect(match.getByText('you need an account')).toBeVisible();

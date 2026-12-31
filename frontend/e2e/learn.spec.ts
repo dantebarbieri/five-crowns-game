@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import { settled } from './helpers';
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/rules');
+  await page.goto('./rules');
 });
 
 test('building a book, a run and a wild meld', async ({ page }) => {

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('comparing rule sets, stopping early and watching a game', async ({ page }) => {
-  await page.goto('/simulator');
+  await page.goto('./simulator');
   await expect(page.getByRole('option', { name: 'Purist' })).toHaveCount(0);
   await page.getByLabel(/^Games/).fill('200000');
   await page.getByRole('button', { name: 'Run' }).click();
@@ -16,7 +16,7 @@ test('comparing rule sets, stopping early and watching a game', async ({ page })
 });
 
 test('Purist is offered for Aunt Janet’s Rules only', async ({ page }) => {
-  await page.goto('/simulator');
+  await page.goto('./simulator');
   await page
     .getByText('Aunt Janet’s Rules', { exact: true })
     .or(page.getByText("Aunt Janet's Rules", { exact: true }))

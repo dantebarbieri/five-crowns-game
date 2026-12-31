@@ -4,6 +4,7 @@ import { hideFromSearch } from '@danteb/accounts-client/replay-share';
 import { botsIn, type SeatBot } from '@/components/game/bot-badge';
 import { Button } from '@/components/ui/button';
 import { errorText, Replay } from '@/lib/engine';
+import { BASE } from '@/lib/paths';
 import { api, ServerError, type SharedReplay } from '@/lib/server';
 import { ReplayViewer } from '@/routes/replay';
 
@@ -51,7 +52,7 @@ export default function SharedReplayRoute() {
   }, [token, tries]);
 
   const data = (
-    <a href={`/api/shared/${encodeURIComponent(token)}`} rel="nofollow" className="underline underline-offset-4">
+    <a href={`${BASE}/api/shared/${encodeURIComponent(token)}`} rel="nofollow" className="underline underline-offset-4">
       this game as data (JSON)
     </a>
   );

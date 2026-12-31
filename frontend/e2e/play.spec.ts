@@ -187,7 +187,7 @@ test('a game survives a reload', async ({ page }) => {
 });
 
 test('a save from another engine revision asks first', async ({ page }) => {
-  await page.goto('/play');
+  await page.goto('./play');
   const save = {
     format: 'five-crowns-save',
     version: 1,

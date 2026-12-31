@@ -4,13 +4,24 @@ import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 
+/** Where the app lives on its host, everywhere: the game's ID. */
+const BASE = '/fivecrowns/';
+
 // Set both to run a second copy next to another one.
 const port = Number(process.env.WEB_PORT ?? 5183);
 const api = Number(process.env.API_PORT ?? 3101);
-// The online server: `cargo run -p five-crowns-server -- --port 3101`.
-const proxy = { '/api': { target: `http://127.0.0.1:${api}`, ws: true, xfwd: true } };
+// The online server: `cargo run -p five-crowns-server -- --port 3101`. It never sees the base.
+const proxy = {
+  [`${BASE}api`]: {
+    target: `http://127.0.0.1:${api}`,
+    ws: true,
+    xfwd: true,
+    rewrite: (path: string) => path.slice(BASE.length - 1),
+  },
+};
 
 export default defineConfig({
+  base: BASE,
   plugins: [
     react(),
     tailwindcss(),
@@ -21,24 +32,27 @@ export default defineConfig({
         name: 'Five Crowns',
         short_name: 'Five Crowns',
         description: 'An unofficial fan version of the Five Crowns card game.',
-        start_url: '/',
+        id: BASE,
+        start_url: BASE,
+        scope: BASE,
         display: 'standalone',
         theme_color: '#1f4d40',
         background_color: '#f3f1ea',
         icons: [
-          { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: '/icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-          { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml' },
+          { src: `${BASE}icon-192.png`, sizes: '192x192', type: 'image/png' },
+          { src: `${BASE}icon-512.png`, sizes: '512x512', type: 'image/png' },
+          { src: `${BASE}icon-maskable-512.png`, sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: `${BASE}favicon.svg`, sizes: 'any', type: 'image/svg+xml' },
         ],
       },
       workbox: {
-        importScripts: ['/party-takeover.js'],
         globPatterns: ['**/*.{js,css,html,wasm,png,svg,woff2}'],
-        navigateFallback: '/index.html',
+        // The other games on this host have caches too.
+        cacheId: 'fivecrowns',
+        navigateFallback: `${BASE}index.html`,
         // A party link needs the server anyway, so it always opens the newest version.
         // So does a shared replay, which is not to be kept on the device either.
-        navigateFallbackDenylist: [/^\/api\//, /^\/party\//, /^\/shared\//],
+        navigateFallbackDenylist: [new RegExp(`^${BASE}(api|party|shared)(/|$)`)],
       },
     }),
   ],
@@ -55,5 +69,7 @@ export default defineConfig({
     setupFiles: ['./src/setup-tests.ts'],
     include: ['src/**/*.test.{ts,tsx}'],
     css: false,
+    // Vitest does not take it from `base`.
+    env: { BASE_URL: BASE },
   },
 });

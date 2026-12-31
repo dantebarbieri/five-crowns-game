@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const web = `http://localhost:${process.env.WEB_PORT ?? 5183}`;
+const web = `http://localhost:${process.env.WEB_PORT ?? 5183}/fivecrowns/`;
 const api = process.env.API_PORT ?? 3101;
 const shareWeb = process.env.SHARE_WEB_PORT ?? '5283';
 const shareApi = process.env.SHARE_API_PORT ?? '3201';
@@ -35,7 +35,7 @@ export default defineConfig({
     // A second pair with accounts switched on, for shared replays.
     {
       command: 'pnpm preview --bypass-lock',
-      url: `http://localhost:${shareWeb}`,
+      url: `http://localhost:${shareWeb}/fivecrowns/`,
       env: { WEB_PORT: shareWeb, API_PORT: shareApi },
     },
     {

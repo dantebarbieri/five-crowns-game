@@ -59,7 +59,7 @@ test.describe('without a mouse', () => {
   test('a whole game, start to finish', async ({ page }) => {
     test.setTimeout(300_000);
     await prepare(page, 'standard', [YOU, BOTS[0]]);
-    await page.goto('/play');
+    await page.goto('./play');
     await expect(page.getByRole('heading', { name: 'New game' })).toBeVisible();
     await tabTo(page, /^Deal the first round$/);
     await press(page, 'Enter');
@@ -109,7 +109,7 @@ test.describe('without a mouse', () => {
   });
 
   test('buttons that vanish or switch off do not lose the focus', async ({ page }) => {
-    await page.goto('/simulator');
+    await page.goto('./simulator');
     await page.getByLabel(/^Games/).fill('100');
     await watchFocus(page);
     await tabTo(page, /^Run$/);
@@ -119,7 +119,7 @@ test.describe('without a mouse', () => {
     expect(await lostFocus(page)).toEqual([]);
 
     // A page that loads its code first, reached through a link that is gone by then.
-    await page.goto('/');
+    await page.goto('./');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await watchFocus(page);
     await tabTo(page, /^Learn the rules$/);
@@ -159,7 +159,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
   test(`text is readable and fits at twice the size, ${colorScheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     await page.addInitScript(() => localStorage.setItem('five-crowns.settings', '{"speed":"instant"}'));
-    for (const path of ['/', '/play', '/rules', '/simulator', '/online', '/replay', 'game']) {
+    for (const path of ['./', './play', './rules', './simulator', './online', './replay', 'game']) {
       if (path === 'game') await openSave(page, positionInRound('aunt_janet', [YOU, ...BOTS.slice(0, 3)], 6, 5));
       else await page.goto(path);
       await expect(page.locator('h1').first()).toBeAttached();

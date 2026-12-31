@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Choice } from '@/components/ui/field';
 import { useAccount, useOnline } from '@/lib/accounts';
 import { ruleSet } from '@/lib/engine';
+import { BASE } from '@/lib/paths';
 
 /** What the accounts service says about this player's search for a game. */
 interface MatchState {
@@ -12,12 +13,14 @@ interface MatchState {
   url?: string;
 }
 
-/** The path of a table on this site, or null if the address points elsewhere. */
+/** The path of a table of this game, as the router wants it, or null if the address points elsewhere. */
 export function roomPath(url: string | undefined): string | null {
   if (!url) return null;
   try {
     const { origin, pathname } = new URL(url, window.location.origin);
-    return origin === window.location.origin && /^\/rooms\/[A-Za-z0-9-]+$/.test(pathname) ? pathname : null;
+    if (origin !== window.location.origin || !pathname.startsWith(`${BASE}/`)) return null;
+    const path = pathname.slice(BASE.length);
+    return /^\/rooms\/[A-Za-z0-9_-]{1,32}$/.test(path) ? path : null;
   } catch {
     return null;
   }
@@ -112,21 +115,32 @@ export function MatchBar() {
 /** Ask to be seated with strangers. Only shown when accounts are on. */
 export function FindMatch() {
   const { meta } = useOnline();
-  const { account, client } = useAccount();
+  const { account, client, status } = useAccount();
   const { state, busy, problem, send } = useMatch();
   const pools = meta?.accounts?.pools ?? [];
   const [rules, setRules] = useState('standard');
   const [kind, setKind] = useState<'casual' | 'rated'>('casual');
   const pool = pools.find((p) => p.rules === rules);
-  if (!meta?.accounts || pools.length === 0) return null;
-  const unsaved = kind === 'rated' && account !== null && account.kind !== 'full';
+  if (!client || !meta?.accounts || pools.length === 0 || (!account && status !== 'ready' && status !== 'unavailable')) return null;
+  const unsaved = kind === 'rated' && account?.kind !== 'full';
   const back = state.state === 'playing' ? roomPath(state.url) : null;
   return (
     <section aria-labelledby="find-match" className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
       <h2 id="find-match" className="font-display text-2xl font-bold">
         Find a match
       </h2>
-      {back ? (
+      {!account ? (
+        status === 'ready' ? (
+          <>
+            <p className="text-sm">To be matched with other players, you need an account.</p>
+            <Button asChild>
+              <a href={client.loginUrl()}>Sign in</a>
+            </Button>
+          </>
+        ) : (
+          <p className="text-sm">Accounts cannot be reached right now, so nobody can be matched.</p>
+        )
+      ) : back ? (
         <>
           <p className="text-sm">You are in a matched game.</p>
           <Button asChild>
@@ -166,13 +180,13 @@ export function FindMatch() {
               {problem}
             </p>
           )}
-          {unsaved && client ? (
+          {unsaved ? (
             <Button asChild>
               <a href={client.loginUrl('upgrade')}>Save account</a>
             </Button>
           ) : (
             <Button
-              disabled={busy || !account || state.state !== 'none' || !pool}
+              disabled={busy || state.state !== 'none' || !pool}
               onClick={() =>
                 pool &&
                 void send('queue', 'POST', {
@@ -187,7 +201,6 @@ export function FindMatch() {
               Find players
             </Button>
           )}
-          {!account && <p className="text-sm">Connect your account at the top of the page first.</p>}
         </>
       )}
     </section>

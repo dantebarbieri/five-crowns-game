@@ -5,6 +5,7 @@ import {
   hasShareSheet,
   openShareSheet,
   replayLink,
+  ReplayShareError,
   type ReplayLink,
 } from '@danteb/accounts-client/replay-share';
 import { Button } from '@/components/ui/button';
@@ -19,15 +20,30 @@ import {
 import { Input } from '@/components/ui/field';
 import { useAccount } from '@/lib/accounts';
 import { errorText } from '@/lib/engine';
+import { AccountBusy, SignedOut } from '@/lib/server';
+
+/** How long to wait before asking again whether a game can be shared. */
+const RETRY_MS = 10_000;
+
+/** Reads, makes or stops the player's link. Without an account there is none. */
+const linkTo = (localRef: string, method?: 'POST' | 'DELETE') => async (token: string | null) => {
+  if (!token) throw new SignedOut();
+  try {
+    return await replayLink({ game: 'fivecrowns', localRef, token, method });
+  } catch (error) {
+    throw error instanceof ReplayShareError && error.status === 503 ? new AccountBusy() : error;
+  }
+};
 
 /** Turns a finished game into a link anyone can open. Nothing for people who cannot share it. */
 export function ShareReplay({ id, ...button }: { id: string } & Pick<React.ComponentProps<typeof Button>, 'size' | 'variant'>) {
-  const { account, getToken } = useAccount();
+  const { account, ask, needToken } = useAccount();
   const accountId = account?.id;
   const [link, setLink] = useState<ReplayLink | undefined>();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
   const [problem, setProblem] = useState('');
+  const [tries, setTries] = useState(0);
   const field = useRef<HTMLInputElement>(null);
   const next = useRef<HTMLButtonElement>(null);
   const changed = useRef(false);
@@ -36,16 +52,19 @@ export function ShareReplay({ id, ...button }: { id: string } & Pick<React.Compo
     setLink(undefined);
     if (!accountId) return;
     let current = true;
-    void (async () => {
-      const token = await getToken();
+    let timer = 0;
+    ask(linkTo(id)).then(
+      (found) => current && setLink(found),
       // Without an answer there is no telling whether the button would work.
-      const found = token ? await replayLink(id, token).catch(() => undefined) : undefined;
-      if (current) setLink(found);
-    })();
+      () => {
+        if (current) timer = window.setTimeout(() => setTries((n) => n + 1), RETRY_MS);
+      },
+    );
     return () => {
       current = false;
+      clearTimeout(timer);
     };
-  }, [id, accountId, getToken]);
+  }, [id, accountId, ask, tries]);
 
   // The button just pressed is gone, and the next one is what they came for.
   useEffect(() => {
@@ -53,22 +72,25 @@ export function ShareReplay({ id, ...button }: { id: string } & Pick<React.Compo
     changed.current = false;
   }, [link]);
 
-  if (link === undefined) return null;
+  // The dialog stays until it has said why sharing stopped working.
+  if (link === undefined && !busy && !problem) return null;
 
   const change = async (method: 'POST' | 'DELETE') => {
     setBusy(true);
     setNote('');
     setProblem('');
     try {
-      const token = await getToken();
-      if (!token) throw new Error('Your account is not connected. Connect it and try again.');
-      const now = await replayLink(id, token, method);
-      if (now === undefined) throw new Error('This game cannot be shared any more.');
+      const now = await ask(linkTo(id, method));
+      if (now === undefined) {
+        // The server gives the same answer to someone whose session has ended.
+        await needToken(true);
+        throw new Error('This game cannot be shared any more.');
+      }
       changed.current = true;
       setLink(now);
       setNote(now ? 'The link is ready.' : 'Sharing is off. The old link no longer works.');
     } catch (error) {
-      setProblem(errorText(error));
+      setProblem(error instanceof SignedOut ? 'You are not signed in anymore. Sign in again to share this game.' : errorText(error));
     }
     setBusy(false);
   };
@@ -143,9 +165,11 @@ export function ShareReplay({ id, ...button }: { id: string } & Pick<React.Compo
             </div>
           </>
         ) : (
-          <Button ref={next} size="lg" disabled={busy} onClick={() => void change('POST')}>
-            <Link2 aria-hidden /> Make a link
-          </Button>
+          link === null && (
+            <Button ref={next} size="lg" disabled={busy} onClick={() => void change('POST')}>
+              <Link2 aria-hidden /> Make a link
+            </Button>
+          )
         )}
         <p role="status" className="text-sm empty:hidden">
           {note}

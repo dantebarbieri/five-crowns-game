@@ -15,7 +15,7 @@ const picture = (page: Page) => page.locator('.hand-card svg').first().innerHTML
 const table = (page: Page) => openSave(page, positionInRound('standard', [YOU, ...BOTS.slice(0, 2)], 4));
 
 test('only the chosen deck loads, and a changed one is there after a reload', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('./');
   await expect(page.locator('.playing-card').first()).toBeVisible();
   expect(await loadedDecks(page)).toEqual(['trades']);
 
@@ -39,7 +39,7 @@ test('only the chosen deck loads, and a changed one is there after a reload', as
 
 test('a saved deck that no longer exists gives the usual one', async ({ page }) => {
   await useDeck(page, 'tarot');
-  await page.goto('/gallery');
+  await page.goto('./gallery');
   await expect(page.getByRole('radio', { name: 'Five Trades' })).toBeChecked();
 });
 
@@ -57,7 +57,7 @@ test('a deck that does not load leaves the cards as they are', async ({ page }) 
 for (const deck of DECKS.filter((d) => d !== 'original')) {
   test(`rank and suit stay in the part of a covered card that shows, ${deck}`, async ({ page }) => {
     await useDeck(page, deck);
-    await page.goto('/gallery');
+    await page.goto('./gallery');
     await expect(page.locator('#faces')).toBeVisible();
     const spots = await page.evaluate(() =>
       [...document.querySelectorAll<SVGGElement>('.playing-card .corner')].map((el) => {

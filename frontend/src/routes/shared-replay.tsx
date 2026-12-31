@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { hideFromSearch } from '@danteb/accounts-client/replay-share';
+import { botsIn, type SeatBot } from '@/components/game/bot-badge';
 import { Button } from '@/components/ui/button';
 import { errorText, Replay } from '@/lib/engine';
 import { api, ServerError, type SharedReplay } from '@/lib/server';
@@ -8,7 +9,7 @@ import { ReplayViewer } from '@/routes/replay';
 
 type State =
   | { kind: 'loading' }
-  | { kind: 'ready'; text: string; by: string }
+  | { kind: 'ready'; text: string; bots: (SeatBot | null)[]; by: string }
   | { kind: 'stopped' }
   | { kind: 'unplayable'; data: boolean }
   | { kind: 'problem'; text: string };
@@ -29,7 +30,7 @@ async function load(token: string): Promise<State> {
   } catch {
     return { kind: 'unplayable', data: true };
   }
-  return { kind: 'ready', text, by: shared.seats[shared.shared_by].display_name };
+  return { kind: 'ready', text, bots: botsIn(shared.seats), by: shared.seats[shared.shared_by].display_name };
 }
 
 const TITLES = { stopped: 'This link does not work any more', unplayable: 'This replay cannot be played here' };
@@ -64,7 +65,7 @@ export default function SharedReplayRoute() {
             hidden.
           </p>
         </div>
-        <ReplayViewer text={state.text} />
+        <ReplayViewer text={state.text} bots={state.bots} />
         <p className="text-sm text-muted-foreground">For programs: {data}.</p>
       </main>
     );

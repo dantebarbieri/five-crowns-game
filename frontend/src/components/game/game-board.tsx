@@ -7,6 +7,7 @@ import { BOT_DELAY, type Settings } from '@/lib/settings';
 import { isPlaying } from '@/lib/table';
 import type { GameView } from '@/types';
 import { Board } from './board';
+import { botsOf, closeBubble } from './bot-badge';
 import { WhatIfButton } from './what-if';
 
 export interface GameBoardProps {
@@ -27,6 +28,7 @@ export interface GameBoardProps {
 /** One game on one device: people, bots or both. */
 export function GameBoard({ game, settings, onChange, ending, ...rest }: GameBoardProps) {
   const people = useMemo(() => game.seats.flatMap((s, i) => (s.strategy === null ? [i] : [])), [game]);
+  const bots = useMemo(() => botsOf(game.seats), [game]);
   const [version, bump] = useReducer((n: number) => n + 1, 0);
   /** Whose hand may be on screen. With several people, nobody's until they say so. */
   const [holder, setHolder] = useState<number | null>(people.length === 1 ? people[0] : null);
@@ -37,6 +39,9 @@ export function GameBoard({ game, settings, onChange, ending, ...rest }: GameBoa
   const turn = playing ? table.current_player : null;
   const handOver = turn !== null && people.includes(turn) && turn !== holder;
   const viewer = handOver ? null : holder;
+  useEffect(() => {
+    if (handOver) closeBubble();
+  }, [handOver]);
   const view = useMemo(() => game.view(viewer), [game, version, viewer]);
 
   const run = useCallback(
@@ -66,7 +71,7 @@ export function GameBoard({ game, settings, onChange, ending, ...rest }: GameBoa
       <Board
         {...rest}
         view={view}
-        strategies={game.seats.map((s) => s.strategy)}
+        bots={bots}
         settings={settings}
         act={(action) => run(() => game.act(action))}
         problem={problem}

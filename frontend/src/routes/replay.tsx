@@ -3,6 +3,7 @@ import { ChevronFirst, ChevronLast, ChevronLeft, ChevronRight, Pause, Play } fro
 import { useNavigate } from 'react-router-dom';
 import { HandView } from '@/components/cards/hand-view';
 import { CardChip, MeldCards, TableView, WildBadge } from '@/components/cards/table-view';
+import { BotBadge, botsOf, type SeatBot } from '@/components/game/bot-badge';
 import { BotTypes } from '@/components/game/bot-types';
 import { RoundResults, ScoreSheet } from '@/components/game/results';
 import { ImportSave } from '@/components/import-save';
@@ -79,16 +80,20 @@ function OwnHand({ view, item }: { view: GameView; item: HandAnalysis }) {
   );
 }
 
-function OpenHand({ view, item }: { view: GameView; item: HandAnalysis }) {
+function OpenHand({ view, item, bot }: { view: GameView; item: HandAnalysis; bot: SeatBot | null }) {
+  const name = view.player_names[item.player];
   const active = view.current_player === item.player;
   return (
     <section
       className={`space-y-2 rounded-lg bg-black/15 p-2.5 text-felt-foreground ${active ? 'ring-2 ring-[#f0bd4e]' : ''}`}
     >
-      <h3 className="text-sm font-semibold">
-        {view.player_names[item.player]}
-        {active && <span className="font-normal text-felt-muted"> is playing</span>}
-      </h3>
+      <div className="flex items-center gap-2">
+        <h3 className="min-w-0 text-sm font-semibold wrap-anywhere">
+          {name}
+          {active && <span className="font-normal text-felt-muted"> is playing</span>}
+        </h3>
+        {bot && <BotBadge name={name} bot={bot} rules={view.rules} />}
+      </div>
       <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
         {item.layout.melds.map((meld, i) => (
           <MeldCards key={i} cards={meld.cards} wildRank={view.wild_rank} width={42} />
@@ -105,9 +110,11 @@ function OpenHand({ view, item }: { view: GameView; item: HandAnalysis }) {
   );
 }
 
-export function ReplayViewer({ text }: { text: string }) {
+/** `bots` has what a save leaves out: seats that a bot took over. */
+export function ReplayViewer({ text, bots: given }: { text: string; bots?: (SeatBot | null)[] }) {
   const replay = useMemo(() => new Replay(text), [text]);
   const { actions, rounds, seats, rules } = replay.info;
+  const bots = given ?? botsOf(seats);
   const [index, setIndex] = useState(0);
   const [viewer, setViewer] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -221,11 +228,11 @@ export function ReplayViewer({ text }: { text: string }) {
         </div>
         {isPlaying(view) ? (
           <>
-            <TableView view={view} pictureMs={speed === 'fast' ? 300 : 760} />
+            <TableView view={view} bots={bots} pictureMs={speed === 'fast' ? 300 : 760} />
             {viewer === null ? (
               <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
                 {analysis.map((item) => (
-                  <OpenHand key={item.player} view={view} item={item} />
+                  <OpenHand key={item.player} view={view} item={item} bot={bots[item.player]} />
                 ))}
               </div>
             ) : (
@@ -233,13 +240,13 @@ export function ReplayViewer({ text }: { text: string }) {
             )}
           </>
         ) : (
-          <RoundResults view={view} />
+          <RoundResults view={view} bots={bots} />
         )}
       </div>
       <details className="rounded-lg border bg-card p-3 touch:py-0">
         <summary className="cursor-pointer font-medium touch:py-3">Scores so far</summary>
         <ScoreSheet view={view} />
-        <BotTypes names={view.player_names} strategies={seats.map((s) => s.strategy)} />
+        <BotTypes view={view} bots={bots} />
       </details>
     </div>
   );

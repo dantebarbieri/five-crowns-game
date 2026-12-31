@@ -255,6 +255,13 @@ the deal. During a game names stay as they are, also through a restart and in th
 a seat that a bot takes over keeps the person's name. Ratings and history know bots by their
 strategy and bot account, never by these names.
 
+At the name is a badge (`bot-badge.tsx`), also in a seat that a bot plays for a person. Its bubble
+says which bot it is and how it plays, so the type is written nowhere else unless someone is
+choosing it. While a person is away, `stand_in` in `RoomState` names the bot. Score sheets have no
+room in their columns, so their bots are listed below. At the table the space to tap is the top
+of the seat, 44 px high, and ends where the pile begins. A small seat shows an icon in place of
+the word. A shared replay says no more than its public copy does: "Playing for Player 2, who left."
+
 ### Secrecy
 
 - **No message describes a move.** A socket wakes when its room changes and is sent only

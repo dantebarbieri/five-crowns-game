@@ -130,12 +130,28 @@ export function positionInRound(rules: string, seats: TestSeat[], round: number,
         game.act('{"type":"draw_from_deck"}');
         continue;
       }
-      const { discard, layout } = JSON.parse(best_turn(JSON.stringify(view.hand), view.wild_rank));
-      const melds = layout.melds.map((m: { cards: string[] }) => m.cards);
-      const type = view.final_turn ? 'lay_down' : layout.points === 0 ? 'go_out' : 'discard';
-      game.act(JSON.stringify(type === 'discard' ? { type, card: discard } : { type, discard, melds }));
+      finishTurn(game, view);
     }
     game.free();
+  }
+}
+
+function finishTurn(game: LocalGame, view: { hand: string[]; wild_rank: number; final_turn: boolean }) {
+  const { discard, layout } = JSON.parse(best_turn(JSON.stringify(view.hand), view.wild_rank));
+  const melds = layout.melds.map((m: { cards: string[] }) => m.cards);
+  const type = view.final_turn ? 'lay_down' : layout.points === 0 ? 'go_out' : 'discard';
+  game.act(JSON.stringify(type === 'discard' ? { type, card: discard } : { type, discard, melds }));
+}
+
+/** The same, at the scores of that round. */
+export function endOfRound(rules: string, seats: TestSeat[], round: number): string {
+  const game = LocalGame.load(positionInRound(rules, seats, round));
+  for (;;) {
+    if (game.bot_act()) continue;
+    const view = JSON.parse(game.view(0));
+    if (view.phase === 'round_over') return game.save();
+    if (view.phase === 'draw') game.act('{"type":"draw_from_deck"}');
+    else finishTurn(game, view);
   }
 }
 

@@ -161,6 +161,12 @@ export function audit(): Finding[] {
     }
     return !!top && (el.contains(top) || !!up(top, (at) => at === el));
   };
+  /** Whether a finger's width, or height, answers around the middle, more to one side or not. */
+  const reaches = (el: Element, x: number, y: number, dx: number, dy: number) => {
+    let n = 1;
+    for (const way of [-1, 1]) for (let i = 1; i < 44 && hit(el, x + dx * way * i, y + dy * way * i); i++) n++;
+    return n >= 43;
+  };
   const seen = new Set<Element>();
   for (const control of all('a[href], button, input, select, textarea, summary, [role=button]')) {
     if ((control as HTMLInputElement).type === 'file') continue;
@@ -192,8 +198,8 @@ export function audit(): Finding[] {
       if (wide < 32) add('card strip', el, `${wide}px to tap`);
     } else if (
       !inText && // An invisible border around a small thing counts, as it does for a finger.
-      ((box.width < 43.5 && !(hit(el, cx - 21, cy) && hit(el, cx + 21, cy))) ||
-        (box.height < 43.5 && !(hit(el, cx, cy - 21) && hit(el, cx, cy + 21))))
+      ((box.width < 43.5 && !reaches(el, cx, cy, 1, 0)) ||
+        (box.height < 43.5 && !reaches(el, cx, cy, 0, 1)))
     ) {
       add('small target', el, `${box.width.toFixed(0)}x${box.height.toFixed(0)}`);
     }

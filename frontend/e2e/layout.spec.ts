@@ -57,6 +57,7 @@ for (const [rules, deck] of [['standard', 'trades'], ...DECKS.map((deck) => ['au
 
     await page.getByRole('button', { name: 'Scores' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(page.getByRole('list', { name: 'Bots at this table' }).getByRole('listitem')).toHaveCount(6);
     expect(await findings(page)).toEqual([]);
     await page.getByRole('button', { name: 'Close' }).click();
 

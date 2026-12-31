@@ -66,6 +66,7 @@ export function GameBoard({ game, settings, onChange, ending, ...rest }: GameBoa
       <Board
         {...rest}
         view={view}
+        strategies={game.seats.map((s) => s.strategy)}
         settings={settings}
         act={(action) => run(() => game.act(action))}
         problem={problem}

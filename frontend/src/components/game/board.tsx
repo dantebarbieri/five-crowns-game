@@ -9,6 +9,7 @@ import { useTableSize } from '@/lib/table-size';
 import { describeEvent, isPlaying, roundEvents } from '@/lib/table';
 import { cn } from '@/lib/utils';
 import type { GameView, PlayerAction } from '@/types';
+import { BotTypes } from './bot-types';
 import { useFlights } from './flights';
 import { PlayerPanel } from './player-panel';
 import { RoundResults, ScoreSheet } from './results';
@@ -32,6 +33,8 @@ export interface BoardProps {
   ending?: ReactNode;
   /** A word about a player in place of their position, such as "Offline". */
   seatNotes?: (string | null)[];
+  /** The bot in each seat, or null for a person. */
+  strategies?: (string | null)[];
   /** Instructions for a lesson, which ends with the round. */
   coach?: (view: GameView) => ReactNode;
   lessonEnd?: (view: GameView) => ReactNode;
@@ -64,6 +67,7 @@ export function Board({
   between,
   ending,
   seatNotes,
+  strategies = [],
   coach,
   lessonEnd,
   fill = false,
@@ -199,6 +203,7 @@ export function Board({
             <>
               <div className="rounded-lg bg-card p-3 text-card-foreground">
                 <ScoreSheet view={view} />
+                <BotTypes names={view.player_names} strategies={strategies} />
               </div>
               {view.phase === 'round_over' ? between : ending}
             </>
@@ -300,7 +305,12 @@ export function Board({
               ))}
             </ol>
           )}
-          {sheet === 'scores' && <ScoreSheet view={view} />}
+          {sheet === 'scores' && (
+            <div className="min-w-0">
+              <ScoreSheet view={view} />
+              <BotTypes names={view.player_names} strategies={strategies} />
+            </div>
+          )}
           {sheet === 'options' && options}
           {sheet === 'melds' && (
             <div className="space-y-2 rounded-lg bg-felt p-2">

@@ -309,3 +309,17 @@ test('a busy server is asked again with the same account', async ({ page }) => {
   await expect(page.getByText('(you)')).toBeVisible();
   expect(asked).toEqual(Array(3).fill('Bearer token-game-Robin'));
 });
+
+test('keeping score signed out asks for no account and makes no guest', async ({ page }) => {
+  const service = await signIn(page, null);
+  await page.goto('./scorecard');
+  await page.getByLabel('Player 1', { exact: true }).fill('Ann');
+  await page.getByLabel('Player 2', { exact: true }).fill('Bo');
+  await page.getByRole('button', { name: 'Start the sheet' }).click();
+  await page.getByLabel('Ann, round 1', { exact: true }).fill('4');
+  await page.keyboard.press('Enter');
+  await page.reload();
+  await expect(page.getByLabel('Ann, round 1', { exact: true })).toHaveValue('4');
+  expect(service.account).toBeNull();
+  expect(service.sessions.filter((action) => action !== 'ensure')).toEqual([]);
+});

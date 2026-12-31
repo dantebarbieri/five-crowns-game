@@ -37,6 +37,11 @@ if [ $# = 0 ]; then
   for base in "$site" "$site/fivecrowns"; do
     expect '^HTTP/1.1 200' "$base/"
     expect '^cache-control: no-cache$' "$base/rooms/ABC234"
+    for page in scorecard scorecard/0b6f3d2e-6a1c-4c3e-9a4f-2f4f1c0e8d11; do
+      expect '^HTTP/1.1 200' "$base/$page"
+      expect '^cache-control: no-cache$' "$base/$page"
+      expect '^content-type: text/html' "$base/$page"
+    done
     expect '^content-type: application/javascript' "$base/sw.js"
     expect '^cache-control: no-cache$' "$base/sw.js"
     expect '^HTTP/1.1 404' "$base/assets/missing.js"

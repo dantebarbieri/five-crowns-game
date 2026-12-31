@@ -33,6 +33,20 @@ async function localGame(page: Page) {
   await expect(openDeck(page)).toBeVisible();
 }
 
+/** Starts a score sheet from the home page, enters one score, and returns its address. */
+async function scorecard(page: Page) {
+  await page.goto(site);
+  await page.getByRole('link', { name: 'Score a table game' }).click();
+  await page.getByLabel('Player 1', { exact: true }).fill('Ann');
+  await page.getByLabel('Player 2', { exact: true }).fill('Bo');
+  await page.getByRole('button', { name: 'Start the sheet' }).click();
+  await page.waitForURL(/\/fivecrowns\/scorecard\/[\w-]+$/);
+  await page.getByLabel('Ann, round 1', { exact: true }).fill('7');
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Bo, round 1', { exact: true })).toBeFocused();
+  return page.url();
+}
+
 test('it lives under its own path and leaves the other games alone', async ({ browser }) => {
   const { page, context } = await person(browser, 'Ann', { serviceWorkers: 'allow' });
   // This page stays open: WebKit under Playwright empties caches that no page uses.
@@ -58,7 +72,7 @@ test('it lives under its own path and leaves the other games alone', async ({ br
   for (const { src } of manifest.icons)
     expect((await fetch(host.origin + src)).headers.get('content-type'), src).toMatch(/^image\//);
 
-  for (const path of ['', 'play', 'online', 'rules', 'simulator', 'replay', 'gallery', 'online?x=1']) {
+  for (const path of ['', 'play', 'online', 'rules', 'simulator', 'replay', 'gallery', 'scorecard', 'online?x=1']) {
     await page.goto(site + path);
     await page.reload();
     await expect(page.locator('h1').first()).toBeAttached();
@@ -104,6 +118,14 @@ test('it starts and plays against bots while the host cannot be reached', async 
   await page.goto(`${site}rules`);
   await expect(page.locator('h1').first()).toBeAttached();
   await localGame(page);
+  const sheet = await scorecard(page);
+  await page.reload();
+  await expect(page.getByLabel('Ann, round 1', { exact: true })).toHaveValue('7');
+  expect(page.url()).toBe(sheet);
+  await page.goto(`${site}scorecard`);
+  await expect(page.getByRole('heading', { name: 'Score a table game' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('link', { name: 'Continue' })).toHaveAttribute('href', new URL(sheet).pathname);
   const party = await page.goto(`${site}party/${crypto.randomUUID()}`).catch(() => null);
   expect(party).toBeNull();
   host.down = false;

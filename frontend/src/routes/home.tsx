@@ -36,6 +36,9 @@ export default function HomeRoute() {
             <Button asChild size="lg" variant="secondary">
               <Link to="/rules">Learn the rules</Link>
             </Button>
+            <Button asChild size="lg" variant="secondary">
+              <Link to="/scorecard">Score a table game</Link>
+            </Button>
           </div>
         </div>
         {/* Shares of the width, so the fan fits any screen. */}

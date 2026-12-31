@@ -1644,6 +1644,14 @@ async fn share(addr: SocketAddr, method: &str, game: Uuid, token: &str) -> Optio
     body["url"].as_str().map(String::from)
 }
 
+/// The list of a player's links, which must work.
+async fn shares(addr: SocketAddr, token: &str) -> Value {
+    let (status, headers, text) = ask(addr, "GET", "/api/shares", Some(token)).await;
+    assert_eq!(status, 200, "{text}");
+    assert_eq!(headers["cache-control"], "private, no-store");
+    serde_json::from_str::<Value>(&text).unwrap()["shares"].take()
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn players_share_a_replay_with_links_of_their_own() {
     let env = Env::new().await;
@@ -1709,6 +1717,15 @@ async fn players_share_a_replay_with_links_of_their_own() {
     assert_ne!(guests, alices);
     assert!(!alices.contains(&game.to_string()));
 
+    // Each one's list has their own link only, and nobody else gets a list.
+    let id = game.to_string();
+    assert_eq!(shares(addr, &alice_token).await, json!({ &id: alices }));
+    assert_eq!(shares(addr, &guest_token).await, json!({ &id: guests }));
+    assert_eq!(shares(addr, &stranger).await, json!({}));
+    for token in [None, Some("garbage")] {
+        assert_eq!(ask(addr, "GET", "/api/shares", token).await.0, 401);
+    }
+
     let everyone = ["Alice", "Guest-Gwendolyn", "Zebulon"];
     for (link, seat, names) in [
         (&alices, 0, ["Alice", "Player 2", "Player 3", &bot_name]),
@@ -1752,10 +1769,12 @@ async fn players_share_a_replay_with_links_of_their_own() {
     // Stopping one leaves the other, and the old link never comes back.
     assert_eq!(share(addr, "DELETE", game, &alice_token).await, None);
     assert_eq!(share(addr, "GET", game, &alice_token).await, None);
+    assert_eq!(shares(addr, &alice_token).await, json!({}));
     let status = async |link: &str| ask(addr, "GET", &format!("/api{link}"), None).await.0;
     assert_eq!((status(&alices).await, status(&guests).await), (404, 200));
     let renewed = share(addr, "POST", game, &alice_token).await.unwrap();
     assert_ne!(renewed, alices);
+    assert_eq!(shares(addr, &alice_token).await, json!({ &id: renewed }));
     assert_eq!((status(&alices).await, status(&renewed).await), (404, 200));
     let (dead, headers, text) = ask(addr, "GET", &format!("/api{alices}"), None).await;
     let unknown = format!("/api/shared/{}", "0".repeat(40));
@@ -1767,6 +1786,8 @@ async fn players_share_a_replay_with_links_of_their_own() {
     // Accounts being away changes nothing. Alice deleting her account does.
     env.accounts.client.verifier().require_snapshot().unwrap();
     assert_eq!((status(&renewed).await, status(&guests).await), (200, 200));
+    let list = ask(addr, "GET", "/api/shares", Some(&alice_token)).await;
+    assert_eq!(list.0, 503, "tokens cannot be checked");
     let apply = |seq, event| {
         let envelope = EventEnvelope { seq, event };
         env.accounts.client.apply_event(envelope, unix_now())
@@ -1824,4 +1845,10 @@ async fn shared_replays_are_rate_limited() {
     }
     assert_eq!(from("8.8.8.8").await, 429);
     assert_eq!(from("9.9.9.9").await, 404);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_server_without_accounts_has_no_list_of_links() {
+    let addr = serve(new_state(Lobby::new(1))).await;
+    assert_eq!(ask(addr, "GET", "/api/shares", Some("any")).await.0, 404);
 }

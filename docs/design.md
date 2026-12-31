@@ -316,6 +316,9 @@ new field does not compile until someone decides whether to publish it. Names ar
 in all three places a bundle has them: its seats, its save and its history. A person who
 forfeited to a bot stays hidden. The page asks for no account and does not load that code.
 
+The history page of the accounts site has the same button. It asks `GET /api/shares` once for
+all of the player's links here, and then uses the same endpoints, so it gives the same link.
+
 Games that are only in the browser cannot be shared. One that was sent to the player's
 history can be, from its replay page.
 

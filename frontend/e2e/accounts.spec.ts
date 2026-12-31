@@ -100,7 +100,10 @@ test('a game that ends after the connection was lost is sent once it is back', a
   await page.goto('/online');
   await expect(page.getByText('Robin')).toBeVisible();
   await prepare(page, 'standard', [YOU, BOTS[0]]);
+  // The connection has to be there before it can be lost.
+  const connected = page.waitForResponse('**/v1/me/games');
   await deal(page);
+  await connected;
   service.up = false;
   await finish(page);
   const note = page.getByText('This game is waiting to be added to your history.');

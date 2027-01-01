@@ -9,7 +9,7 @@ import { HISTORY } from '@/components/site-header';
 import { Button } from '@/components/ui/button';
 import { useAccount, useOnline } from '@/lib/accounts';
 import { ruleSets } from '@/lib/engine';
-import { listScorecards } from '@/lib/scorecard';
+import { listScorecards, rankLabels } from '@/lib/scorecard';
 import { sheetRules, sheetView, type SavedSheet } from '@/lib/scorecard-view';
 import { shareScorecard } from '@/lib/share-scorecard';
 
@@ -20,13 +20,14 @@ interface Card {
   by: string | null;
 }
 type State =
-  | { kind: 'loading' }
-  | { kind: 'ready'; card: Card }
-  | { kind: 'gone' }
-  | { kind: 'problem'; text: string };
+  { kind: 'loading' } | { kind: 'ready'; card: Card } | { kind: 'gone' } | { kind: 'problem'; text: string };
 
 /** Loads a score sheet, again when `key` changes. Without a key it waits. */
-function useCard(key: string | null, load: () => Promise<Card | null>, goneCode: string): [State, () => void] {
+function useCard(
+  key: string | null,
+  load: () => Promise<Card | null>,
+  goneCode: string,
+): [State, () => void] {
   const [state, setState] = useState<State>({ kind: 'loading' });
   const [tries, setTries] = useState(0);
   useEffect(() => {
@@ -69,7 +70,8 @@ function SheetPage({
         <h1 className="font-display text-3xl font-bold wrap-anywhere">{title}</h1>
         {card && (
           <p className="text-sm text-muted-foreground">
-            Played with real cards on {new Date(card.endedAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}
+            Played with real cards on{' '}
+            {new Date(card.endedAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}
             {card.by && `, scored by ${card.by}`}.{rules && ` Rules: ${rules}.`}
           </p>
         )}
@@ -80,6 +82,24 @@ function SheetPage({
       {card && (
         <div className="rounded-xl border bg-card p-4">
           <ScoreSheet view={sheetView(card.sheet)} />
+          {card.sheet.rounds.map((round, i) => {
+            const lines = card.sheet.players.flatMap((p) => {
+              const cards = (round.cards as Record<string, unknown>)?.[p.seatId];
+              return Array.isArray(cards) && cards.every((c) => Number.isInteger(c) && rankLabels[c-3])
+                ? [
+                    <p key={p.seatId}>
+                      {p.name}: {cards.map(c=>rankLabels[c-3]).join(' ') || 'None'}
+                    </p>,
+                  ]
+                : [];
+            });
+            return lines.length ? (
+              <details key={i}>
+                <summary>Round {i + 1} unmatched cards</summary>
+                {lines}
+              </details>
+            ) : null;
+          })}
         </div>
       )}
       <div className="flex flex-wrap gap-2">
@@ -97,7 +117,9 @@ export function SavedScorecardRoute() {
   const { meta, unreachable, retry } = useOnline();
   const load = async () => {
     const entry = await client!.getHistoryEntry(id);
-    return entry.manual && { sheet: entry.manual, endedAt: entry.ended_at, by: entry.recorded_by?.name ?? null };
+    return (
+      entry.manual && { sheet: entry.manual, endedAt: entry.ended_at, by: entry.recorded_by?.name ?? null }
+    );
   };
   const [loaded, reload] = useCard(client && account ? `${account.id} ${id}` : null, load, 'not_found');
   const signedOut = status === 'ready' && !account;
@@ -110,7 +132,9 @@ export function SavedScorecardRoute() {
         ? { kind: 'problem', text: 'Accounts cannot be reached right now.' }
         : { kind: 'loading' };
   // The sheet it was saved from, if that is on this device.
-  const sheet = listScorecards().find((g) => g.account?.historyId === id && g.account.accountId === account?.id);
+  const sheet = listScorecards().find(
+    (g) => g.account?.historyId === id && g.account.accountId === account?.id,
+  );
   return (
     <SheetPage
       title="Score sheet"

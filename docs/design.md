@@ -240,8 +240,8 @@ Turns in WASM, four of the same bot under Aunt Janet's Rules, on an M5 Max:
 
 ### Score sheets
 
-`/scorecard` keeps score for a game played with real cards. People type the scores, so the engine
-has nothing to check and the game has no replay. Sheets stay in `five-crowns.scorecards` on the
+`/scorecard` keeps score for a game played with real cards. People enter scores or unmatched
+ranks, valued by the engine. The game has no replay. Sheets stay in `five-crowns.scorecards` on the
 device, as `{version: 1, kind: "manual"}` JSON ready to be sent to an account later. The page never
 asks for an account or a token, so it works signed out and offline.
 

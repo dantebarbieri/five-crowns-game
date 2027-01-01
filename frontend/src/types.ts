@@ -156,10 +156,26 @@ export interface SaveInfo {
 }
 
 export interface ReplayInfo {
+  finished: boolean;
   rules: string;
   seats: Seat[];
   actions: number;
   rounds: number[];
+}
+
+export interface Review {
+  draws: number;
+  luck: number;
+  estimate: { rating: number; lower: number; upper: number } | null;
+  moves: {
+    index: number;
+    round: number;
+    kind: 'draw' | 'next' | 'finish' | 'score' | 'pass' | 'now';
+    played: string;
+    alternative: string;
+    cost: number;
+    other_cost: number;
+  }[];
 }
 
 export interface HandAnalysis {

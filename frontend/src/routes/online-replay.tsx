@@ -4,7 +4,8 @@ import { botsIn, type SeatBot } from '@/components/game/bot-badge';
 import { ShareReplay } from '@/components/online/share-replay';
 import { Button } from '@/components/ui/button';
 import { useAccount, useOnline } from '@/lib/accounts';
-import { errorText, Replay } from '@/lib/engine';
+import { errorText, Replay, reviewGame } from '@/lib/engine';
+import { recordReview } from '@/lib/review';
 import { api, ServerError, type ReplayBundle } from '@/lib/server';
 import { ReplayViewer } from '@/routes/replay';
 
@@ -13,7 +14,7 @@ export default function OnlineReplayRoute() {
   const { id = '' } = useParams();
   const { meta, unreachable, retry } = useOnline();
   const { status, account, client, ask } = useAccount();
-  const [game, setGame] = useState<{ text: string; bots: (SeatBot | null)[] } | null>(null);
+  const [game, setGame] = useState<{ text: string; bots: (SeatBot | null)[]; ownSeat?: number } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   /** The server has no such replay for this player. */
   const [missing, setMissing] = useState(false);
@@ -30,8 +31,15 @@ export default function OnlineReplayRoute() {
       try {
         const bundle = await ask((token) => api<ReplayBundle>(`/replays/${encodeURIComponent(id)}`, token));
         const text = JSON.stringify(bundle.save);
-        new Replay(text);
-        if (current) setGame({ text, bots: botsIn(bundle.seats) });
+        const replay = new Replay(text);
+        const ownSeat =
+          account && bundle.seats.find((s) => s.account_id === account.id && !s.forfeited && !s.bot_strategy)?.seat;
+        if (current) {
+          setGame({ text, bots: botsIn(bundle.seats), ownSeat: ownSeat ?? undefined });
+          if (account && ownSeat != null && bundle.finished && replay.info.finished) {
+            void recordReview(client, account.id, id, ownSeat, reviewGame(text, ownSeat));
+          }
+        }
       } catch (error) {
         if (!current) return;
         const none = error instanceof ServerError && error.status === 404;
@@ -42,7 +50,9 @@ export default function OnlineReplayRoute() {
             : status === 'unavailable'
               ? 'There is no finished game here for you to watch. If you played in it with an account, wait until accounts can be reached again.'
               : `There is no finished game here, or it belongs to other players.${
-                  meta?.accounts ? ` If you played in it with ${signedOut ? 'an' : 'another'} account, sign in with that one.` : ''
+                  meta?.accounts
+                    ? ` If you played in it with ${signedOut ? 'an' : 'another'} account, sign in with that one.`
+                    : ''
                 }`,
         );
       }
@@ -50,7 +60,7 @@ export default function OnlineReplayRoute() {
     return () => {
       current = false;
     };
-  }, [id, known, meta?.accounts, status, signedOut, account?.id, ask, tries]);
+  }, [id, known, meta?.accounts, status, signedOut, account?.id, client, ask, tries]);
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 gutter py-6">

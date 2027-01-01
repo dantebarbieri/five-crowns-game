@@ -158,6 +158,9 @@ pub struct RoomLobbyState {
     /// someone who may not see it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_replay_ref: Option<String>,
+    /// Only the seated receiver's own decisions, after the game ends.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub review: Option<Box<five_crowns_core::review::Review>>,
     /// How the current or last game reports to accounts.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ledger: Option<crate::store::LedgerMode>,

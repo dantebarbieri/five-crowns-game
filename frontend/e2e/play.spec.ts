@@ -32,6 +32,9 @@ test('a whole game against bots, then its replay', async ({ page, browserName })
   }
   progress.done();
   await expect(page.getByRole('heading', { name: /wins?$|share the win/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Review moves' }).click();
+  await expect(page.getByText('Deck luck:')).toBeVisible();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: 'Watch the replay' }).click();
   await expect(page.getByRole('heading', { name: 'Replay' })).toBeVisible();
   await expect(page.getByText(/^Best arrangement/)).toHaveCount(3);
@@ -42,6 +45,10 @@ test('a whole game against bots, then its replay', async ({ page, browserName })
   await page.getByRole('button', { name: 'Step forward' }).click();
   await page.getByRole('button', { name: 'End', exact: true }).click();
   await expect(page.getByRole('heading', { name: /wins?$|share the win/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Review moves' }).click();
+  await page.getByLabel('Review player').selectOption('1');
+  await page.getByRole('button', { name: /^See move / }).first().click();
+  await expect(page.getByLabel('See the game as')).toHaveValue('1');
 });
 
 test('a few turns with every animation on', async ({ page }) => {

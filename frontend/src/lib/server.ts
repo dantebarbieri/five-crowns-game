@@ -1,6 +1,6 @@
 /** The online server's HTTP side, and the seats this browser holds. */
 import { BASE } from '@/lib/paths';
-import type { Arrangement, GameSeed, GameView, PlayerAction, Seat } from '@/types';
+import type { Arrangement, GameSeed, GameView, PlayerAction, Review, Seat } from '@/types';
 
 export interface PoolMeta {
   rules: string;
@@ -44,6 +44,8 @@ export interface MyRoom {
 }
 
 export interface ReplaySeat {
+  seat?: number;
+  account_id?: string;
   display_name: string;
   bot_strategy?: string;
   /** A bot has the seat of a person who left. */
@@ -92,6 +94,7 @@ export interface RoomState {
   hints_locked: boolean;
   turn_timer_secs: number | null;
   last_replay_ref?: string;
+  review?: Review;
   ledger?: 'rated' | 'casual';
   /** Set for tables made by matchmaking. */
   queue?: 'waiting' | 'starting' | 'playing';

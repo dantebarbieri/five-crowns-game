@@ -238,6 +238,41 @@ Turns in WASM, four of the same bot under Aunt Janet's Rules, on an M5 Max:
 | Sprinter | 85 | 87 |
 | The rest | 1 to 8 | 1 to 8 |
 
+### Game review
+
+A finished game with a current action log can be reviewed seat by seat. Online, the server
+includes only the receiver's review in the finished `RoomState`, even when they have no
+account or access to the replay. Spectators get none. Local games and replays (including
+public copies) use the same engine in WASM. Manual score sheets have no moves to review.
+
+For each choice, `review.rs` takes the actor's `StrategyView` before the move. Draws compare
+the best immediate score from each available pile against the average over unseen copies
+(buried discards for an empty deck). Discards compare every distinct face after one more
+random draw and optimal discard, except when going out is possible or this is the last turn.
+Then the immediate score matters, including any points paid for missed melds. Declining to
+go out with zero points is flagged but has no invented point cost. Deck luck sums expected
+minus actual best immediate scores on deck draws, including forced draws. It excludes deals,
+opponents' choices and the player's subsequent mistakes. These local comparisons ignore
+defense and do not add up to a prediction of the final score.
+
+`cargo run --release -p five-crowns-core --example review_calibration` runs 120 games for
+each rated bot under each supported rule set, against mixed tables of two to seven. Refit
+when the bots, ratings or analysis change. Fit the bot's display rating to the log of one
+plus mean excess points per decision (each capped at 15). Skip fewer than 32 decisions and
+mean losses above 2.5 for Standard or 3.5 for Aunt Janet, where samples are sparse.
+The first 90 deals train the model and the last 30 measure error:
+
+| Rules | Training games | Test games | Mean absolute error | 90th percentile |
+|---|---:|---:|---:|---:|
+| Standard | 714 | 239 | 48 | 106 |
+| Aunt Janet | 805 | 269 | 68 | 146 |
+
+This is a single-game Elo approximation on the bots' scale. The range uses bot errors,
+with no guarantee for humans. A seat includes timeouts and stand-ins. For private history,
+the full account's own estimate, bounds, seat, decision count and analyzer version (`fc-1`)
+may be sent to `/v1/me/reviews/fivecrowns/{local_ref}` on completion or private replay.
+Failures are ignored. Shared links send nothing. No rating update uses these values.
+
 ### Score sheets
 
 `/scorecard` keeps score for a game played with real cards. People enter scores or unmatched

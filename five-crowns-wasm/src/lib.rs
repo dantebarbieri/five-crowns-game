@@ -284,6 +284,7 @@ struct Frame {
 
 #[derive(Serialize)]
 struct ReplayInfo {
+    finished: bool,
     rules: String,
     seats: Vec<Seat>,
     /// Actions in the game: frames run from 0 to this number.
@@ -295,6 +296,7 @@ struct ReplayInfo {
 /// Steps through a saved game.
 #[wasm_bindgen]
 pub struct Replay {
+    finished: bool,
     save: SavedGame,
     at: usize,
     game: Game,
@@ -306,7 +308,7 @@ impl Replay {
     #[wasm_bindgen(constructor)]
     pub fn new(text: &str) -> Js<Replay> {
         let save = SavedGame::parse(text)?;
-        save.game()?;
+        let finished = save.game()?.is_over() && save.is_current();
         let later = save
             .actions
             .iter()
@@ -315,6 +317,7 @@ impl Replay {
             .map(|(at, _)| at + 1);
         let rounds = std::iter::once(0).chain(later).collect();
         Ok(Replay {
+            finished,
             game: save.game_at(0)?,
             save,
             at: 0,
@@ -324,6 +327,7 @@ impl Replay {
 
     pub fn info(&self) -> Js<String> {
         json(&ReplayInfo {
+            finished: self.finished,
             rules: self.save.rules.clone(),
             seats: self.save.seats.clone(),
             actions: self.save.actions.len(),
@@ -384,6 +388,11 @@ impl Replay {
             })
             .collect()
     }
+}
+
+#[wasm_bindgen]
+pub fn review(text: &str, seat: usize) -> Js<String> {
+    json(&SavedGame::parse(text)?.review(seat)?)
 }
 
 fn chosen(action: &PlayerAction, hand: &[Card], wild_rank: u8) -> Option<Chosen> {

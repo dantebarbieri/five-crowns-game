@@ -209,7 +209,8 @@ export function markWentOut(game: ManualGame, round: number, seatId: string, now
     (r) => ({
       ...r,
       scores: { ...r.scores, [seatId]: 0 },
-      wentOut: [...new Set([...(r.wentOut ?? []), seatId])],
+      // Only one player goes out; anyone else who scores 0 just melded everything.
+      wentOut: [seatId],
     }),
     now,
   );

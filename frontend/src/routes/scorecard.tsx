@@ -1,4 +1,23 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { cardPoints } from '@/lib/engine';
+
+const ranks = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'Joker'];
+export function scoreLeftovers(text: string, round: number) {
+  const cards =
+    text.trim().toUpperCase() === 'NONE'
+      ? []
+      : text
+          .trim()
+          .toUpperCase()
+          .split(/[\s,]+/)
+          .map((c) => (c === 'JOKER' ? 'Joker' : c));
+  if (cards.length > round + 3 || cards.some((c) => !ranks.includes(c))) return null;
+  // Suit has no effect on the value of an unmatched card.
+  return {
+    cards,
+    score: cards.reduce((sum, c) => sum + cardPoints(c === 'Joker' ? c : c + 'H', round + 3), 0),
+  };
+}
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowDown, ArrowUp, Crown, Trash2, Undo2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -32,7 +51,9 @@ const MAX_PLAYERS = 12;
 
 function ManualBadge() {
   return (
-    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">Manual</span>
+    <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+      Manual
+    </span>
   );
 }
 
@@ -131,7 +152,8 @@ export function ScorecardSetupRoute() {
     // The dealer is picked from the list with blanks in it.
     const dealerName = names[first]?.trim();
     const game = createGame(filled, Math.max(0, filled.indexOf(dealerName)), new Date(), rules);
-    if (!saveScorecard(game)) return setProblem('This browser would not save the sheet. Free some storage and try again.');
+    if (!saveScorecard(game))
+      return setProblem('This browser would not save the sheet. Free some storage and try again.');
     navigate(`/scorecard/${game.id}`);
   };
 
@@ -140,7 +162,8 @@ export function ScorecardSetupRoute() {
       <div className="space-y-2">
         <h1 className="font-display text-3xl font-bold">Score a table game</h1>
         <p className="text-muted-foreground">
-          Playing with real cards? Keep score here instead of on paper. It works offline and is saved on this device.
+          Playing with real cards? Keep score here instead of on paper. It works offline and is saved on this
+          device.
         </p>
       </div>
       <form onSubmit={start} className="space-y-4">
@@ -217,7 +240,9 @@ export function ScorecardSetupRoute() {
               </option>
             ))}
           </NativeSelect>
-          <span className="block text-sm text-muted-foreground">Only kept as a note. Scoring is the same.</span>
+          <span className="block text-sm text-muted-foreground">
+            Only kept as a note. Scoring is the same.
+          </span>
         </label>
         {problem && (
           <p role="alert" className="text-sm text-destructive">
@@ -234,6 +259,7 @@ export function ScorecardSetupRoute() {
 }
 
 function ScoreCell({
+  preferred,
   game,
   round,
   seat,
@@ -245,10 +271,23 @@ function ScoreCell({
   round: number;
   seat: string;
   column: number;
-  onScore: (score: number | null) => void;
+  preferred: boolean;
+  onScore: (score: number | null, cards?: string[]) => void;
   onFocusRound: () => void;
 }) {
   const stored = game.rounds[round].scores[seat];
+  const cards = game.rounds[round].cards?.[seat];
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [quick, setQuick] = useState(false);
+  const [draft, setDraft] = useState('');
+  const result = draft ? scoreLeftovers(draft, round) : null;
+  const detailed = !quick && (preferred || !!cards);
+  function open() {
+    onFocusRound();
+    setDraft(cards ? cards.join(' ') || 'None' : '');
+    dialog.current?.showModal();
+    dialog.current?.querySelector('input')?.select();
+  }
   const out = game.rounds[round].wentOut?.includes(seat);
   const [text, setText] = useState(stored === undefined ? '' : String(stored));
   const [bad, setBad] = useState(false);
@@ -269,13 +308,16 @@ function ScoreCell({
     if (e.key !== 'Enter') return;
     e.preventDefault();
     commit();
+    if (!advance()) e.currentTarget.blur();
+  };
+  const advance = () => {
     const players = game.players.length;
     const at = round * players + column + 1;
     const target = document.querySelector<HTMLInputElement>(
       `[data-cell="${Math.floor(at / players)}-${at % players}"]`,
     );
     if (target) target.focus();
-    else e.currentTarget.blur();
+    return !!target;
   };
 
   return (
@@ -283,6 +325,9 @@ function ScoreCell({
       <div className="relative">
         <input
           data-cell={`${round}-${column}`}
+          readOnly={detailed}
+          onClick={detailed ? open : undefined}
+          placeholder={detailed ? 'Cards' : ''}
           aria-label={`${player}, round ${round + 1}`}
           aria-invalid={bad || undefined}
           inputMode="numeric"
@@ -292,7 +337,16 @@ function ScoreCell({
           value={text}
           onChange={(e) => setText(e.target.value)}
           onBlur={commit}
-          onKeyDown={next}
+          onKeyDown={
+            detailed
+              ? (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    open();
+                  }
+                }
+              : next
+          }
           onFocus={(e) => {
             onFocusRound();
             e.currentTarget.select();
@@ -310,6 +364,89 @@ function ScoreCell({
           />
         )}
       </div>
+      {cards && <div className="max-w-28 text-xs">{cards.join(' ') || 'None'}</div>}
+      <button
+        className="text-xs underline p-1"
+        type="button"
+        onClick={detailed ? () => setQuick(true) : open}
+      >
+        {detailed ? 'Quick points' : 'Enter cards'}
+      </button>
+      <dialog
+        ref={dialog}
+        aria-label="Unmatched cards"
+        className="m-auto w-96 max-w-[95vw] rounded-xl bg-card text-foreground p-4 shadow-lg backdrop:bg-black/50"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!result) return;
+            onScore(result.score, result.cards);
+            setQuick(false);
+            setBad(false);
+            setText(String(result.score));
+            dialog.current?.close();
+            requestAnimationFrame(advance);
+          }}
+        >
+          <strong>
+            {player} · {wildCard(round)} wild
+          </strong>
+          <p className="my-2">
+            Type unmatched ranks separated by spaces or tap cards. Choose None for zero points.
+          </p>
+          <input
+            aria-label="Unmatched ranks"
+            className="w-full rounded border p-2 text-base"
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+          />
+          <div className="grid grid-cols-4 gap-1 my-3">
+            {ranks.map((c) => (
+              <button
+                key={c}
+                type="button"
+                className="rounded bg-muted py-3"
+                onClick={() => setDraft(draft.toLowerCase() === 'none' ? c : `${draft.trim()} ${c}`.trim())}
+              >
+                {c}
+              </button>
+            ))}
+          </div>
+          <button type="button" onClick={() => setDraft('None')}>
+            None
+          </button>{' '}
+          ·{' '}
+          <button
+            type="button"
+            onClick={() =>
+              setDraft(
+                draft
+                  .trim()
+                  .split(/[\s,]+/)
+                  .slice(0, -1)
+                  .join(' '),
+              )
+            }
+          >
+            Undo card
+          </button>
+          <p className="my-3 font-bold" role="status">
+            {result ? `${result.score} points` : `Enter up to ${round + 3} cards.`}
+          </p>
+          <div className="flex justify-between">
+            <button type="button" onClick={() => dialog.current?.close()}>
+              Cancel
+            </button>
+            <button
+              className="rounded bg-primary text-primary-foreground p-2 disabled:opacity-50"
+              disabled={!result}
+            >
+              Save & next
+            </button>
+          </div>
+        </form>
+      </dialog>
     </td>
   );
 }
@@ -346,6 +483,7 @@ export function ScorecardGameRoute() {
   const [history, setHistory] = useState<ManualGame[]>([]);
   const [saved, setSaved] = useState(true);
   const [focused, setFocused] = useState<number | null>(null);
+  const [preferred, setPreferred] = useState(() => localStorage.getItem('five-crowns.detailed') === '1');
   const { remove, problem } = useDeleteSheet();
   const latest = useRef(game);
   latest.current = game;
@@ -410,7 +548,9 @@ export function ScorecardGameRoute() {
           </h1>
           <p className="text-sm text-muted-foreground">
             Started {when(game.startedAt)}.{' '}
-            {live === null ? 'All eleven rounds are in.' : `Round ${live + 1}: ${dealer(game, live).name} deals.`}
+            {live === null
+              ? 'All eleven rounds are in.'
+              : `Round ${live + 1}: ${dealer(game, live).name} deals.`}
             {rules && ` Rules: ${rules}.`}
           </p>
         </div>
@@ -435,8 +575,8 @@ export function ScorecardGameRoute() {
       {active !== null && (
         <section aria-label="This round" className="space-y-2 rounded-xl border bg-card p-3">
           <p className="text-sm">
-            <span className="font-semibold">Round {active + 1}</span>: {wildCard(active)}s wild, {handSize(active)}{' '}
-            cards, {dealer(game, active).name} deals. Who went out?
+            <span className="font-semibold">Round {active + 1}</span>: {wildCard(active)}s wild,{' '}
+            {handSize(active)} cards, {dealer(game, active).name} deals. Who went out?
           </p>
           <div className="flex flex-wrap gap-2">
             {game.players.map((p) => (
@@ -454,7 +594,8 @@ export function ScorecardGameRoute() {
               variant="ghost"
               disabled={Object.keys(game.rounds[active].scores).length === 0}
               onClick={() => {
-                if (window.confirm(`Clear every score in round ${active + 1}?`)) change(clearRound(game, active));
+                if (window.confirm(`Clear every score in round ${active + 1}?`))
+                  change(clearRound(game, active));
               }}
             >
               Clear round
@@ -463,6 +604,17 @@ export function ScorecardGameRoute() {
         </section>
       )}
 
+      <label className="block py-2">
+        <input
+          type="checkbox"
+          checked={preferred}
+          onChange={(e) => {
+            setPreferred(e.target.checked);
+            localStorage.setItem('five-crowns.detailed', e.target.checked ? '1' : '0');
+          }}
+        />{' '}
+        Detailed scoring by default
+      </label>
       <div className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full border-collapse text-sm">
           <thead>
@@ -473,7 +625,9 @@ export function ScorecardGameRoute() {
               {game.players.map((p) => (
                 <th key={p.seatId} scope="col" className="p-2 text-center font-semibold">
                   <span className="inline-flex items-center gap-1">
-                    {ahead.includes(p.seatId) && <Crown aria-label="Leading" className="size-4 text-primary" />}
+                    {ahead.includes(p.seatId) && (
+                      <Crown aria-label="Leading" className="size-4 text-primary" />
+                    )}
                     {p.name}
                   </span>
                 </th>
@@ -499,12 +653,13 @@ export function ScorecardGameRoute() {
                 </th>
                 {game.players.map((p, c) => (
                   <ScoreCell
-                    key={p.seatId}
+                    key={p.seatId + preferred}
+                    preferred={preferred}
                     game={game}
                     round={r}
                     seat={p.seatId}
                     column={c}
-                    onScore={(score) => change(setScore(game, r, p.seatId, score))}
+                    onScore={(score, cards) => change(setScore(game, r, p.seatId, score, new Date(), cards))}
                     onFocusRound={() => setFocused(r)}
                   />
                 ))}
@@ -532,8 +687,8 @@ export function ScorecardGameRoute() {
         </table>
       </div>
       <p className="text-sm text-muted-foreground">
-        Lowest total after eleven rounds wins. The dealer shown under each wild card deals that round. Press Enter to move
-        to the next score.
+        Lowest total after eleven rounds wins. The dealer shown under each wild card deals that round. Press
+        Enter to move to the next score.
       </p>
       <div className="flex flex-wrap gap-2">
         <Button asChild variant="outline">

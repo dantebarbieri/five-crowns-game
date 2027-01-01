@@ -19,6 +19,14 @@ import { allCards, applyLayout, handFromCards, labelGroups, splitHand, updateHan
 import { deleteGame, listGames, storeGame } from '@/lib/saves';
 import { describeEvent, eventsSinceMyTurn, roundEvents, seatOrder } from '@/lib/table';
 import { difference } from '@/routes/simulator';
+import { scoreLeftovers } from '@/routes/scorecard';
+
+it('scores only unmatched ranks with the current wild and hand size', () => {
+  expect(scoreLeftovers('4 7 Q joker', 2)?.score).toBe(73);
+  expect(scoreLeftovers('3 K', 0)?.score).toBe(33);
+  expect(scoreLeftovers('None', 0)?.score).toBe(0);
+  expect(scoreLeftovers('3 4 5 6', 0)).toBeNull();
+});
 
 beforeAll(async () => {
   await loadEngine(readFileSync('pkg/five_crowns_wasm_bg.wasm'));

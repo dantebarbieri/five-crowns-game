@@ -14,6 +14,7 @@ export interface ManualPlayer {
 }
 
 export interface ManualRound {
+  cards?: Record<string, string[]>;
   /** A seat is missing until its score is entered. */
   scores: Record<string, number>;
   /** Seats marked as having gone out, which score 0. */
@@ -189,6 +190,7 @@ export function setScore(
   seatId: string,
   score: number | null,
   now = new Date(),
+  hand?: string[],
 ): ManualGame {
   if (score !== null && (!Number.isInteger(score) || score < 0)) return game;
   return withRound(
@@ -199,7 +201,15 @@ export function setScore(
       if (score === null) delete scores[seatId];
       else scores[seatId] = score;
       const wentOut = (r.wentOut ?? []).filter((s) => s !== seatId || score === 0);
-      return { ...r, scores, wentOut: wentOut.length ? wentOut : undefined };
+      const cards = { ...r.cards };
+      if (hand) cards[seatId] = hand;
+      else delete cards[seatId];
+      return {
+        ...r,
+        scores,
+        cards: Object.keys(cards).length ? cards : undefined,
+        wentOut: wentOut.length ? wentOut : undefined,
+      };
     },
     now,
   );
@@ -212,6 +222,7 @@ export function markWentOut(game: ManualGame, round: number, seatId: string, now
     (r) => ({
       ...r,
       scores: { ...r.scores, [seatId]: 0 },
+      cards: r.cards && Object.fromEntries(Object.entries(r.cards).filter(([id]) => id !== seatId)),
       // Only one player goes out; anyone else who scores 0 just melded everything.
       wentOut: [seatId],
     }),

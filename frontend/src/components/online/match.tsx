@@ -92,6 +92,11 @@ export function MatchBar() {
                 ? 'Waiting for the others to accept…'
                 : 'Your table is ready.')}
       </p>
+      {(state.state === 'queued' || state.state === 'reserved') && (
+        <Button size="sm" variant="outline" disabled={busy} onClick={() => void send('queue', 'DELETE')}>
+          {state.state === 'reserved' && !waiting ? 'Decline' : 'Stop'}
+        </Button>
+      )}
       {state.state === 'reserved' && !waiting && (
         <Button
           size="sm"
@@ -101,11 +106,6 @@ export function MatchBar() {
           }}
         >
           Accept
-        </Button>
-      )}
-      {(state.state === 'queued' || state.state === 'reserved') && (
-        <Button size="sm" variant="outline" disabled={busy} onClick={() => void send('queue', 'DELETE')}>
-          {state.state === 'reserved' && !waiting ? 'Decline' : 'Stop'}
         </Button>
       )}
     </div>

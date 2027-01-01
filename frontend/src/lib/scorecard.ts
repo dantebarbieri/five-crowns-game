@@ -46,6 +46,32 @@ export interface ManualGame {
   /** Always eleven entries. */
   rounds: ManualRound[];
   result: ManualResult | null;
+  /** Set once the sheet is saved to an account. Older sheets have none. */
+  account?: AccountCopy;
+}
+
+/** Where a sheet was saved, and whether the account has its latest scores. */
+export interface AccountCopy {
+  /** The account it was saved to. */
+  accountId: string;
+  /** Its id in that account's history. */
+  historyId: string;
+  /** The recorder's own seat, or null if they only kept score. */
+  recorderSeat: string | null;
+  savedAt: string;
+  /** Edited since it was last saved. */
+  pending?: boolean;
+}
+
+/** The sheet as Accounts stores it, without what only this device needs. */
+export function accountSheet(game: ManualGame) {
+  const { account, ...sheet } = game;
+  return sheet;
+}
+
+/** Marks a saved sheet as needing to be saved again. */
+export function edited(game: ManualGame): ManualGame {
+  return game.account ? { ...game, account: { ...game.account, pending: true } } : game;
 }
 
 /** The wild rank of a round, counting from 0. */

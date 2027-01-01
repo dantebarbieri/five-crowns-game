@@ -104,3 +104,9 @@ test('sheets survive a reload', () => {
   localStorage.setItem('five-crowns.scorecards', JSON.stringify([...listScorecards(), { kind: 'other' }]));
   expect(listScorecards()).toHaveLength(1);
 });
+
+test('only one player is marked as going out in a round', () => {
+  let game = markWentOut(createGame(['Ann', 'Bo']), 0, 's1');
+  game = markWentOut(game, 0, 's2');
+  expect(game.rounds[0]).toEqual({ scores: { s1: 0, s2: 0 }, wentOut: ['s2'] });
+});

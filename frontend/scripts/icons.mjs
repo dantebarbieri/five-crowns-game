@@ -12,7 +12,7 @@ for (const [file, size, padding] of [
   ['apple-touch-icon.png', 180, 0.06],
 ]) {
   const page = await browser.newPage({ viewport: { width: size, height: size } });
-  const background = padding ? '#1f4d40' : 'transparent';
+  const background = padding ? '#4b2a6b' : 'transparent';
   await page.setContent(
     `<style>body{margin:0;background:${background}}svg{display:block;width:${size * (1 - 2 * padding)}px;margin:${size * padding}px}</style>${svg}`,
   );

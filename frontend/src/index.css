@@ -20,27 +20,27 @@
 
 :root {
   --background: #f3f1ea;
-  --foreground: #1d2623;
+  --foreground: #221d28;
   --card: #fffdf8;
-  --card-foreground: #1d2623;
+  --card-foreground: #221d28;
   --popover: #fffdf8;
-  --popover-foreground: #1d2623;
-  --primary: #1f4d40;
+  --popover-foreground: #221d28;
+  --primary: #4b2a6b;
   --primary-foreground: #fffdf8;
   --secondary: #e4e2d8;
-  --secondary-foreground: #1d2623;
+  --secondary-foreground: #221d28;
   --muted: #e9e7de;
-  --muted-foreground: #57625d;
-  --accent: #e0e6dd;
-  --accent-foreground: #1d2623;
+  --muted-foreground: #5e5766;
+  --accent: #e5dfea;
+  --accent-foreground: #221d28;
   --destructive: #b3261e;
   --border: #d3d1c5;
   --input: #bdbbae;
-  --ring: #2f7a64;
-  --felt: #2a6351;
-  --felt-edge: #1f4d40;
+  --ring: #7a4fa3;
+  --felt: #5a3580;
+  --felt-edge: #4b2a6b;
   --felt-foreground: #f6f4ea;
-  --felt-muted: #cfe0d6;
+  --felt-muted: #dcd0ea;
   --card-shade: transparent;
   /* Variables, so that tests can pretend to have a notch. */
   --inset-top: env(safe-area-inset-top, 0px);
@@ -52,28 +52,28 @@
 }
 
 .dark {
-  --background: #111715;
-  --foreground: #e9ece6;
-  --card: #1a2220;
-  --card-foreground: #e9ece6;
-  --popover: #1a2220;
-  --popover-foreground: #e9ece6;
-  --primary: #8fd0b6;
-  --primary-foreground: #0f1a16;
-  --secondary: #26312d;
-  --secondary-foreground: #e9ece6;
-  --muted: #212b28;
-  --muted-foreground: #a3b0aa;
-  --accent: #293631;
-  --accent-foreground: #e9ece6;
+  --background: #15121a;
+  --foreground: #ebe8ef;
+  --card: #1e1a24;
+  --card-foreground: #ebe8ef;
+  --popover: #1e1a24;
+  --popover-foreground: #ebe8ef;
+  --primary: #c6a6ea;
+  --primary-foreground: #1a0f24;
+  --secondary: #2e2836;
+  --secondary-foreground: #ebe8ef;
+  --muted: #27222e;
+  --muted-foreground: #aba3b4;
+  --accent: #322a3b;
+  --accent-foreground: #ebe8ef;
   --destructive: #f2958c;
-  --border: #33403b;
-  --input: #465650;
-  --ring: #8fd0b6;
-  --felt: #17382e;
-  --felt-edge: #0f261f;
-  --felt-foreground: #edf2e9;
-  --felt-muted: #a9c4b8;
+  --border: #3b3344;
+  --input: #4f4559;
+  --ring: #c6a6ea;
+  --felt: #2f1c45;
+  --felt-edge: #1f1230;
+  --felt-foreground: #efeaf4;
+  --felt-muted: #bfaed4;
   --card-shade: rgb(0 0 0 / 0.07);
 }
 

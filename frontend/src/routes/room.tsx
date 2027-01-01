@@ -10,6 +10,8 @@ import { Clock } from '@/components/online/clock';
 import { Lobby } from '@/components/online/lobby';
 import { roomPath, useMatch } from '@/components/online/match';
 import { ShareReplay } from '@/components/online/share-replay';
+import { GameReview } from '@/components/game/review';
+import { recordReview } from '@/lib/review';
 import { SiteFooter, SiteHeader } from '@/components/site-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/field';
@@ -349,6 +351,11 @@ function Seated({ code, held, onLost }: { code: string; held: HeldSeat; onLost: 
   shut.current = link.state === 'refused' || link.state === 'signed_out';
   const mine = !!account && account.id === owner;
   useEffect(() => {
+    if (mine && owner && you !== null && room?.review && room.last_replay_ref && !room.players[you]?.forfeited) {
+      void recordReview(client, owner, room.last_replay_ref, you, room.review);
+    }
+  }, [mine, owner, client, room, you]);
+  useEffect(() => {
     if (mine && shut.current) reconnect();
   }, [mine, reconnect]);
 
@@ -494,6 +501,7 @@ function Seated({ code, held, onLost }: { code: string; held: HeldSeat; onLost: 
               </Button>
             )}
             {whatIf}
+            {room.review && you !== null && <GameReview names={[room.players[you].name]} source={room.review} />}
             {room.last_replay_ref && (
               <Button size="lg" variant="secondary" asChild>
                 <Link to={`/replay/${room.last_replay_ref}`}>Watch the replay</Link>

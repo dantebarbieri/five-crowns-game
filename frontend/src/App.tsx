@@ -107,11 +107,11 @@ function HistorySender() {
   useEffect(() => {
     if (!ready) return;
     remember(id && kind ? { id, kind } : null);
-    if (id && kind === 'full') void flush(id, getToken, true);
-  }, [ready, id, kind, getToken]);
+    if (id && kind === 'full') void flush(id, getToken, true, client);
+  }, [ready, id, kind, getToken, client]);
   useEffect(() => {
     const send = () => {
-      if (kind === 'full' && id) void flush(id, getToken);
+      if (kind === 'full' && id) void flush(id, getToken, false, client);
       // After an outage this tries at once. Otherwise it does nothing.
       if (waiting().length) void client?.start();
     };

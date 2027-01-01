@@ -9,6 +9,7 @@ import type {
   PlayerAction,
   ReplayFrame,
   ReplayInfo,
+  Review,
   RuleSet,
   SaveInfo,
   Seat,
@@ -49,6 +50,8 @@ export const evaluateGroups = (loose: CardCode[], groups: CardCode[][], wildRank
   JSON.parse(wasm.evaluate_groups(JSON.stringify(loose), JSON.stringify(groups), wildRank));
 
 export const inspectSave = (text: string): SaveInfo => JSON.parse(wasm.inspect_save(text));
+
+export const reviewGame = (text: string, seat: number): Review => JSON.parse(wasm.review(text, seat));
 
 /** A game on this device, with hidden cards kept inside WASM until asked for. */
 export class LocalGame {

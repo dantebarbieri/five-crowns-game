@@ -53,6 +53,9 @@ for (const rules of ['Standard', "Aunt Janet's Rules"]) {
     expect(dropped).toBe(true);
     await expect(over(ann.page)).toBeVisible();
     await expect(over(ben.page)).toBeVisible();
+    await ann.page.getByRole('button', { name: 'Review moves' }).click();
+    await expect(ann.page.getByText('Deck luck:')).toBeVisible();
+    await expect(ann.page.getByLabel('Review player')).toHaveCount(0);
 
     await ben.page.getByRole('link', { name: 'Watch the replay' }).click();
     await ben.page.waitForURL(/\/replay\/.+/);

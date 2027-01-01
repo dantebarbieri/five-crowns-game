@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
-import { loadEngine, LocalGame } from '@/lib/engine';
+import type { AccountsClient } from '@danteb/accounts-client';
+import { loadEngine, LocalGame, reviewGame } from '@/lib/engine';
+import { recordReview } from '@/lib/review';
 import { enqueue, flush, isWaiting, remember, settle, submissionFor, unclaimed, waiting } from '@/lib/local-history';
 import { newGameId } from '@/lib/saves';
 
@@ -37,6 +39,26 @@ test('only a finished game with one person is worth sending', () => {
     { name: 'Mia', strategy: 'Greedy' },
   ]);
   expect(submissionFor(id, running.save(), 0, 1)).toBeNull();
+});
+
+test('a private history receipt sends only the owner’s calibrated summary and tolerates failure', async () => {
+  const text = finished();
+  const review = reviewGame(text, 0);
+  expect(review.estimate).toBeTruthy();
+  const ref = newGameId();
+  const api = vi.fn().mockRejectedValue(new Error('unavailable'));
+  const client = { getState: () => ({ account: ROBIN }), api } as unknown as AccountsClient;
+  await recordReview(client, ANNA.id, ref, 0, review);
+  await recordReview(client, ROBIN.id, ref, 0, { ...review, estimate: null });
+  expect(api).not.toHaveBeenCalled();
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ local_ref: ref })));
+  enqueue(submissionFor(newGameId(), text, 0, 60_000)!, ROBIN);
+  await flush(ROBIN.id, async () => 'token', true, client);
+  expect(waiting()).toEqual([]);
+  expect(api).toHaveBeenCalledExactlyOnceWith(`/v1/me/reviews/fivecrowns/${ref}`, {
+    method: 'PUT',
+    body: JSON.stringify({ seat: 0, version: 'fc-1', decisions: review.moves.length, ...review.estimate }),
+  });
 });
 
 test('a game waits until the server takes it', async () => {

@@ -5,7 +5,7 @@ import { flush, settle, subscribe, unclaimed } from '@/lib/local-history';
 
 /** Asks before giving an account games that somebody else may have played here. */
 export function HistoryPrompt() {
-  const { account, status, getToken } = useAccount();
+  const { account, status, getToken, client } = useAccount();
   const count = useSyncExternalStore(subscribe, unclaimed);
   if (!count || status !== 'ready' || account?.kind !== 'full') return null;
   return (
@@ -20,7 +20,7 @@ export function HistoryPrompt() {
         size="sm"
         onClick={() => {
           settle(account.id);
-          void flush(account.id, getToken, true);
+          void flush(account.id, getToken, true, client);
         }}
       >
         Add

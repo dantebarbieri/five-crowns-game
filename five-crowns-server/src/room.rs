@@ -5,10 +5,12 @@
 //! them.
 
 use std::collections::BTreeSet;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use five_crowns_core::game::{ENGINE_REV, Game, Phase, PlayerAction};
+use five_crowns_core::review::Review;
+use five_crowns_core::save::{SavedGame, Seat};
 use five_crowns_core::seed::GameSeed;
 use five_crowns_core::solver::best_turn;
 use tokio::sync::watch;
@@ -199,6 +201,7 @@ pub struct Room {
     pub last_replay_ref: Option<String>,
     /// The accounts that may see that replay. Anyone may if there are none.
     replay_viewers: Vec<Uuid>,
+    reviews: [OnceLock<Option<Review>>; MAX_PLAYERS],
     /// How the current game reports to accounts.
     pub ledger: Option<LedgerMode>,
     pub started_at: Option<i64>,
@@ -285,6 +288,7 @@ impl Room {
             local_ref: None,
             last_replay_ref: None,
             replay_viewers: Vec::new(),
+            reviews: Default::default(),
             ledger: None,
             started_at: None,
             human_actions: 0,
@@ -377,9 +381,35 @@ impl Room {
             },
             state: RoomLobbyState {
                 last_replay_ref: self.replay_for(role),
+                review: self.review_for(role),
                 ..self.lobby_state()
             },
         }
+    }
+
+    fn review_for(&self, role: Role) -> Option<Box<Review>> {
+        let Role::Seat(seat) = role else { return None };
+        if self.phase != RoomPhase::GameOver || !self.game.as_ref()?.is_over() {
+            return None;
+        }
+        self.reviews[seat]
+            .get_or_init(|| {
+                blocking(|| {
+                    let seats = self
+                        .players
+                        .iter()
+                        .map(|p| Seat {
+                            name: p.name.clone(),
+                            strategy: None,
+                        })
+                        .collect();
+                    SavedGame::new(&self.rules, self.seed, seats, self.action_log.clone())
+                        .review(seat)
+                        .ok()
+                })
+            })
+            .clone()
+            .map(Box::new)
     }
 
     /// The last game's replay, if `role` may open it. The rule is that of
@@ -427,6 +457,7 @@ impl Room {
             hints_locked: self.hints_locked(),
             turn_timer_secs: self.turn_timer_secs,
             last_replay_ref: self.last_replay_ref.clone(),
+            review: None,
             ledger: self.ledger,
             queue: self.queue.as_ref().map(|q| q.status.label().to_string()),
             party: self.party,
@@ -819,6 +850,7 @@ impl Room {
         self.seed = seed;
         self.game = Some(game);
         self.action_log = log;
+        self.reviews = Default::default();
         self.phase = RoomPhase::InGame;
         self.last_replay_ref = None;
         self.ready.clear();

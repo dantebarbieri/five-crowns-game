@@ -229,7 +229,27 @@ fn check(played: &Played, rules: &str, hints: bool) -> usize {
                     assert_eq!(v["you"].as_u64().map(|s| s as usize), *viewer);
                     let state = v["state"].as_object().unwrap();
                     for key in state.keys() {
-                        // Everything a room says, none of it about cards.
+                        if key == "review" {
+                            assert_eq!(state["phase"], "game_over");
+                            let seat = viewer.expect("spectators have no private review");
+                            use five_crowns_core::save::{SavedGame, Seat};
+                            let seats = played
+                                .names
+                                .iter()
+                                .map(|name| Seat {
+                                    name: name.clone(),
+                                    strategy: None,
+                                })
+                                .collect();
+                            let save =
+                                SavedGame::new(rules, played.seed, seats, played.actions.clone());
+                            assert_eq!(
+                                state[key],
+                                serde_json::to_value(save.review(seat).unwrap()).unwrap()
+                            );
+                            continue;
+                        }
+                        // Everything else a room says, none of it about cards.
                         assert!(
                             [
                                 "room_code",

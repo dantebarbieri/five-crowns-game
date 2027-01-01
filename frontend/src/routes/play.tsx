@@ -14,6 +14,7 @@ import { errorText, LocalGame, ruleSet, ruleSets } from '@/lib/engine';
 import { deleteGame, exportGame, getGame, listGames, newGameId, setReplay, storeGame } from '@/lib/saves';
 import { useSettings } from '@/lib/settings';
 import { useAccount, useOnline } from '@/lib/accounts';
+import { GameReview } from '@/components/game/review';
 import { enqueue, flush, isWaiting, submissionFor, subscribe } from '@/lib/local-history';
 import { caveat, skill } from '@/lib/ratings';
 import { RULES_TEXT } from '@/lib/rules-text';
@@ -307,7 +308,7 @@ export function GameRoute() {
   }, [id]);
   const { game } = loaded;
   const { meta } = useOnline();
-  const { account, getToken } = useAccount();
+  const { account, getToken, client } = useAccount();
   const accountsOff = meta !== null && !meta.accounts;
   const save = useCallback(() => {
     if (!game) return;
@@ -317,8 +318,8 @@ export function GameRoute() {
     const submission = submissionFor(id, text, getGame(id)?.started ?? Date.now(), Date.now());
     if (!submission) return;
     enqueue(submission, account);
-    if (account) void flush(account.id, getToken);
-  }, [game, id, accountsOff, account, getToken]);
+    if (account) void flush(account.id, getToken, false, client);
+  }, [game, id, accountsOff, account, getToken, client]);
 
   if (!game) {
     return (
@@ -377,6 +378,14 @@ export function GameRoute() {
         ending={
           <div className="flex flex-wrap gap-2 pb-2">
             <WaitingNote id={id} />
+            <GameReview
+              names={game.seats.map((s) => s.name)}
+              source={() => game.save()}
+              initial={Math.max(
+                0,
+                game.seats.findIndex((s) => !s.strategy),
+              )}
+            />
             <Button size="lg" className="bg-[#f0bd4e] font-semibold text-[#3a2500] hover:bg-[#f7cd6d]" onClick={again}>
               Play again
             </Button>

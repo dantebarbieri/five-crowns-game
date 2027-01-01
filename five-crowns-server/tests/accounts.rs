@@ -729,6 +729,10 @@ async fn a_replay_is_offered_only_to_those_who_may_see_it() {
         assert!(g.last_replay_ref.is_some());
         let offered = [Role::Seat(0), Role::Seat(1), Role::Spectator(0)].map(|role| {
             let message = serde_json::to_value(g.room_message(role)).unwrap();
+            assert_eq!(
+                message["state"]["review"]["moves"].is_array(),
+                matches!(role, Role::Seat(_))
+            );
             !message["state"]["last_replay_ref"].is_null()
         });
         assert_eq!(offered, [true, !with_account, !with_account]);

@@ -6,6 +6,7 @@ import { CardChip, MeldCards, TableView, WildBadge } from '@/components/cards/ta
 import { BotBadge, botsOf, type SeatBot } from '@/components/game/bot-badge';
 import { BotTypes } from '@/components/game/bot-types';
 import { RoundResults, ScoreSheet } from '@/components/game/results';
+import { GameReview } from '@/components/game/review';
 import { ImportSave } from '@/components/import-save';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/field';
@@ -111,7 +112,15 @@ function OpenHand({ view, item, bot }: { view: GameView; item: HandAnalysis; bot
 }
 
 /** `bots` has what a save leaves out: seats that a bot took over. */
-export function ReplayViewer({ text, bots: given }: { text: string; bots?: (SeatBot | null)[] }) {
+export function ReplayViewer({
+  text,
+  bots: given,
+  ownSeat,
+}: {
+  text: string;
+  bots?: (SeatBot | null)[];
+  ownSeat?: number;
+}) {
   const replay = useMemo(() => new Replay(text), [text]);
   const { actions, rounds, seats, rules } = replay.info;
   const bots = given ?? botsOf(seats);
@@ -175,6 +184,18 @@ export function ReplayViewer({ text, bots: given }: { text: string; bots?: (Seat
           </NativeSelect>
         </label>
         <p className="text-sm text-muted-foreground">{ruleSet(rules).name}</p>
+        {replay.info.finished && (
+          <GameReview
+            names={seats.map((s) => s.name)}
+            source={text}
+            onOpen={() => setPlaying(false)}
+            initial={viewer ?? ownSeat ?? 0}
+            jump={(index, seat) => {
+              setViewer(seat);
+              go(index);
+            }}
+          />
+        )}
       </div>
 
       <div className="sticky top-(--inset-top) z-30 flex flex-wrap items-center gap-1 rounded-lg border bg-card p-1.5 shadow-sm [&_button]:touch:size-[44px]">

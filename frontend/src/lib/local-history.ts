@@ -2,7 +2,9 @@
  * Finished games against bots, sent to the signed-in account's history. They
  * wait in this browser until the server has taken them.
  */
-import { inspectSave } from '@/lib/engine';
+import type { AccountsClient } from '@danteb/accounts-client';
+import { inspectSave, reviewGame } from '@/lib/engine';
+import { recordReview } from '@/lib/review';
 import { BASE } from '@/lib/paths';
 import type { GameSeed, PlayerAction, Seat } from '@/types';
 
@@ -116,7 +118,7 @@ export function settle(owner: string | null): void {
 type GetToken = (force: boolean, owner: string) => Promise<string | null>;
 
 /** Whether the server is done with a submission, whatever it decided. */
-async function deliver(submission: Submission, owner: string, getToken: GetToken) {
+async function deliver(submission: Submission, owner: string, getToken: GetToken, client: AccountsClient | null) {
   for (const force of [false, true]) {
     const token = await getToken(force, owner);
     if (!token) return false;
@@ -126,6 +128,24 @@ async function deliver(submission: Submission, owner: string, getToken: GetToken
       body: JSON.stringify(submission),
     });
     if (res.status === 401) continue;
+    if (res.ok && client) {
+      // Only the server knows the history UUID for this account and device game.
+      try {
+        const { local_ref } = await res.json();
+        if (local_ref) {
+          const text = JSON.stringify({
+            ...submission.record,
+            format: 'five-crowns-save',
+            version: 1,
+            engine_rev: submission.rules_rev,
+          });
+          const seat = submission.human_seat;
+          void recordReview(client, owner, local_ref, seat, reviewGame(text, seat));
+        }
+      } catch {
+        // A missing review must never requeue an accepted game.
+      }
+    }
     return res.ok || res.status === 409 || res.status === 422;
   }
   return false;
@@ -135,16 +155,21 @@ let running = false;
 let again: (() => Promise<void>) | null = null;
 
 /** Send this account's games one at a time: those that are due, or all of them once it has just connected. */
-export async function flush(owner: string, getToken: GetToken, all = false): Promise<void> {
+export async function flush(
+  owner: string,
+  getToken: GetToken,
+  all = false,
+  client: AccountsClient | null = null,
+): Promise<void> {
   if (running) {
-    if (all) again = () => flush(owner, getToken, true);
+    if (all) again = () => flush(owner, getToken, true, client);
     return;
   }
   running = true;
   try {
     for (const { submission } of waiting().filter((w) => w.owner === owner && (all || w.next <= Date.now()))) {
       const id = submission.client_game_id;
-      const done = await deliver(submission, owner, getToken).catch(() => false);
+      const done = await deliver(submission, owner, getToken, client).catch(() => false);
       store(
         waiting().flatMap((w) => {
           if (w.submission.client_game_id !== id) return [w];

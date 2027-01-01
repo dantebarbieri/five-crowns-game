@@ -5,6 +5,7 @@ import { copyLink, hasShareSheet, openShareSheet } from '@danteb/accounts-client
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/field';
 import { useAccount, useOnline } from '@/lib/accounts';
+import { shareScorecard } from '@/lib/share-scorecard';
 import { accountSheet, type ManualGame } from '@/lib/scorecard';
 
 /** Waits between tries when Accounts cannot be reached. Tests shorten it. */
@@ -187,6 +188,18 @@ export function ScorecardAccount({ game, onStore }: { game: ManualGame; onStore:
               Try again
             </Button>
           )}
+          <div className="space-y-2 border-t pt-3">
+            <p className="text-sm text-muted-foreground">
+              Share the score sheet to look at, or send one link where every player picks their name and keeps the game.
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={(e) => void shareScorecard(who.client, saved.historyId, e.currentTarget).then(refresh)}
+            >
+              <Share2 /> Share
+            </Button>
+          </div>
           <ClaimLinks client={who.client} game={game} remote={remote} onChange={refresh} />
         </>
       )}

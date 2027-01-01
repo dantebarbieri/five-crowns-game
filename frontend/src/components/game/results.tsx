@@ -76,7 +76,11 @@ export function RoundResults({ view, bots = [] }: { view: GameView; bots?: (Seat
 }
 
 /** Points per round and running totals. Lowest total wins. */
-export function ScoreSheet({ view }: { view: GameView }) {
+export function ScoreSheet({
+  view,
+}: {
+  view: Pick<GameView, 'player_names' | 'totals' | 'round_points' | 'round_went_out'>;
+}) {
   const best = Math.min(...view.totals);
   const dot = <span aria-hidden className="mr-1 inline-block size-1.5 rounded-full bg-current align-middle" />;
   return (

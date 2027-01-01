@@ -46,6 +46,8 @@ export interface ManualGame {
   /** Always eleven entries. */
   rounds: ManualRound[];
   result: ManualResult | null;
+  /** About the whole game. Sheets from before this was asked have none. */
+  details?: { rules?: string };
   /** Set once the sheet is saved to an account. Older sheets have none. */
   account?: AccountCopy;
 }
@@ -95,7 +97,7 @@ export function newId(): string {
   });
 }
 
-export function createGame(names: string[], firstDealer = 0, now = new Date()): ManualGame {
+export function createGame(names: string[], firstDealer = 0, now = new Date(), rules?: string): ManualGame {
   const cleaned = names.map((n) => n.trim()).filter(Boolean);
   if (cleaned.length < 2) throw new Error('A game needs at least two players.');
   return {
@@ -109,6 +111,7 @@ export function createGame(names: string[], firstDealer = 0, now = new Date()): 
     firstDealer: Math.min(Math.max(0, firstDealer), cleaned.length - 1),
     rounds: Array.from({ length: ROUNDS }, () => ({ scores: {} })),
     result: null,
+    ...(rules && { details: { rules } }),
   };
 }
 

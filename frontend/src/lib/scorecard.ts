@@ -4,6 +4,8 @@
  */
 
 export const ROUNDS = 11;
+// Public sheets discard text. Store ranks as 3 through 13, and Joker as 14.
+export const rankLabels = ['3','4','5','6','7','8','9','10','J','Q','K','Joker'];
 const WILDS = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
 const KEY = 'five-crowns.scorecards';
 const LIMIT = 50;
@@ -14,7 +16,7 @@ export interface ManualPlayer {
 }
 
 export interface ManualRound {
-  cards?: Record<string, string[]>;
+  cards?: Record<string, number[]>;
   /** A seat is missing until its score is entered. */
   scores: Record<string, number>;
   /** Seats marked as having gone out, which score 0. */
@@ -190,7 +192,7 @@ export function setScore(
   seatId: string,
   score: number | null,
   now = new Date(),
-  hand?: string[],
+  hand?: number[],
 ): ManualGame {
   if (score !== null && (!Number.isInteger(score) || score < 0)) return game;
   return withRound(

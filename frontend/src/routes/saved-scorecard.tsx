@@ -9,7 +9,7 @@ import { HISTORY } from '@/components/site-header';
 import { Button } from '@/components/ui/button';
 import { useAccount, useOnline } from '@/lib/accounts';
 import { ruleSets } from '@/lib/engine';
-import { listScorecards } from '@/lib/scorecard';
+import { listScorecards, rankLabels } from '@/lib/scorecard';
 import { sheetRules, sheetView, type SavedSheet } from '@/lib/scorecard-view';
 import { shareScorecard } from '@/lib/share-scorecard';
 
@@ -85,10 +85,10 @@ function SheetPage({
           {card.sheet.rounds.map((round, i) => {
             const lines = card.sheet.players.flatMap((p) => {
               const cards = (round.cards as Record<string, unknown>)?.[p.seatId];
-              return Array.isArray(cards) && cards.every((c) => typeof c === 'string')
+              return Array.isArray(cards) && cards.every((c) => Number.isInteger(c) && rankLabels[c-3])
                 ? [
                     <p key={p.seatId}>
-                      {p.name}: {cards.join(' ') || 'None'}
+                      {p.name}: {cards.map(c=>rankLabels[c-3]).join(' ') || 'None'}
                     </p>,
                   ]
                 : [];

@@ -22,7 +22,7 @@ import { difference } from '@/routes/simulator';
 import { scoreLeftovers } from '@/routes/scorecard';
 
 it('scores only unmatched ranks with the current wild and hand size', () => {
-  expect(scoreLeftovers('4 7 Q joker', 2)?.score).toBe(73);
+  expect(scoreLeftovers('4 7 Q joker', 2)).toEqual({cards:[4,7,12,14],score:73});
   expect(scoreLeftovers('3 K', 0)?.score).toBe(33);
   expect(scoreLeftovers('None', 0)?.score).toBe(0);
   expect(scoreLeftovers('3 4 5 6', 0)).toBeNull();

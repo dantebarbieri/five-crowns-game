@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { cardPoints } from '@/lib/engine';
 
-const ranks = ['3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'Joker'];
+import { rankLabels as ranks } from '@/lib/scorecard';
 export function scoreLeftovers(text: string, round: number) {
   const cards =
     text.trim().toUpperCase() === 'NONE'
@@ -14,7 +14,7 @@ export function scoreLeftovers(text: string, round: number) {
   if (cards.length > round + 3 || cards.some((c) => !ranks.includes(c))) return null;
   // Suit has no effect on the value of an unmatched card.
   return {
-    cards,
+    cards:cards.map(c=>ranks.indexOf(c)+3),
     score: cards.reduce((sum, c) => sum + cardPoints(c === 'Joker' ? c : c + 'H', round + 3), 0),
   };
 }
@@ -272,11 +272,11 @@ function ScoreCell({
   seat: string;
   column: number;
   preferred: boolean;
-  onScore: (score: number | null, cards?: string[]) => void;
+  onScore: (score: number | null, cards?: number[]) => void;
   onFocusRound: () => void;
 }) {
   const stored = game.rounds[round].scores[seat];
-  const cards = game.rounds[round].cards?.[seat];
+  const cards = game.rounds[round].cards?.[seat]?.map(c=>ranks[c-3]);
   const dialog = useRef<HTMLDialogElement>(null);
   const [quick, setQuick] = useState(false);
   const [draft, setDraft] = useState('');

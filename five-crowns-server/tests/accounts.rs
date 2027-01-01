@@ -1830,6 +1830,59 @@ async fn an_unreadable_replay_is_not_shared_but_its_link_can_be_stopped() {
     }
 }
 
+/// On a shared device anyone can be a bot's name, and nothing else the browser
+/// sent is repeated either.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_shared_local_game_repeats_nothing_that_was_typed() {
+    let env = Env::new().await;
+    let (_state, addr) = spawn_state(env.lobby()).await;
+    let http = reqwest::Client::new();
+    let copy = async |player: &str, bots: [&str; 2]| {
+        let (_, token) = env.player(player);
+        let mut body = local_game_body(Uuid::new_v4(), 42);
+        body["engine_build"] = json!("Typed build");
+        body["note"] = json!("Typed note");
+        body["record"]["mode"] = json!("Typed mode");
+        body["record"]["seats"][0]["name"] = json!("Typed Grandma");
+        for (i, name) in bots.into_iter().enumerate() {
+            body["record"]["seats"][i + 1]["name"] = json!(name);
+            body["record"]["seats"][i + 1]["account_id"] = json!("Typed account");
+        }
+        let (status, res) = post_local(&http, addr, Some(&token), &body).await;
+        assert_eq!(status, 200, "{res}");
+        let game = res["local_ref"].as_str().unwrap().parse().unwrap();
+        let url = share(addr, "POST", game, &token).await.unwrap();
+        let (status, _, text) = ask(addr, "GET", &format!("/api{url}"), None).await;
+        assert_eq!(status, 200, "{text}");
+        assert!(!text.contains("Typed"), "{text}");
+        let copy: Value = serde_json::from_str(&text).unwrap();
+        let names = copy["history"]["player_names"].clone();
+        for i in 0..3 {
+            assert_eq!(copy["seats"][i]["display_name"], names[i]);
+            assert_eq!(copy["save"]["seats"][i]["name"], names[i]);
+        }
+        assert_eq!(copy["seats"][1]["bot_strategy"], "Greedy");
+        names
+    };
+    assert_eq!(
+        copy("Alice", ["Typed Benedict", "Mia"]).await,
+        json!(["Alice", "Computer 2", "Mia"])
+    );
+    assert_eq!(
+        copy("computer 2", ["Typed Benedict", "Sprinter"]).await,
+        json!(["computer 2", "Computer 2 (1)", "Sprinter"])
+    );
+
+    // Text where the game expects its own words is refused.
+    let (_, token) = env.player("Alice");
+    for place in ["/record/rules", "/record/seats/1/strategy", "/record/seed"] {
+        let mut body = local_game_body(Uuid::new_v4(), 42);
+        *body.pointer_mut(place).unwrap() = json!("Typed");
+        let (status, _) = post_local(&http, addr, Some(&token), &body).await;
+        assert!((400..500).contains(&status), "{place}: {status}");
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn shared_replays_are_rate_limited() {
     let env = Env::new().await;

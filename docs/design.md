@@ -319,7 +319,8 @@ versions ignore.
 `shared.rs` builds the public copy. It takes every stored struct apart field by field, so a
 new field does not compile until someone decides whether to publish it. Names are replaced
 in all three places a bundle has them: its seats, its save and its history. A person who
-forfeited to a bot stays hidden. The page asks for no account and does not load that code.
+forfeited to a bot stays hidden. In a game from someone's device, a bot can have any name that
+was typed. One that is not a name of our bots or strategies becomes "Computer 2" and so on. The page asks for no account and does not load that code.
 
 The history page of the accounts site has the same button. It asks `GET /api/shares` once for
 all of the player's links here, and then uses the same endpoints, so it gives the same link.

@@ -5,10 +5,12 @@
 
 use five_crowns_core::history::GameHistory;
 use five_crowns_core::save::{SAVE_NOTICE, SavedGame, Seat};
+use five_crowns_core::strategies::strategy_by_name;
 use game_accounts::share::{SharedSeat, shared_names};
 use serde::Serialize;
 use uuid::Uuid;
 
+use crate::bot_names::{BOT_NAMES, same_name};
 use crate::bundle::{REPLAY_FORMAT, ReplayBundle, ReplaySeat};
 use crate::history::is_human;
 use crate::store::{GameConfig, SeatRecord};
@@ -71,11 +73,12 @@ pub fn build(
     }
     let shared_by = (0..records.len())
         .find(|&i| is_human(&records[i], config, i) && records[i].account_id == Some(sharer))?;
+    let bots = bot_names(records, config, shared_by);
     let visible: Vec<SharedSeat> = records
         .iter()
         .enumerate()
         .map(|(i, record)| SharedSeat {
-            name: &record.name,
+            name: bots[i].as_deref().unwrap_or(&record.name),
             public: i == shared_by || !is_human(record, config, i),
         })
         .collect();
@@ -164,6 +167,30 @@ pub fn build(
         save,
         history,
     })
+}
+
+/// What each bot is called in public, and `None` for people. In a game from someone's device
+/// they may have named the bots after anyone, so only names that come with the game are kept.
+fn bot_names(records: &[SeatRecord], config: &GameConfig, shared_by: usize) -> Vec<Option<String>> {
+    let ours = |name: &str| BOT_NAMES.contains(&name) || strategy_by_name(name).is_ok();
+    let mut names: Vec<Option<String>> = (0..records.len())
+        .map(|i| (!is_human(&records[i], config, i)).then(|| records[i].name.clone()))
+        .map(|name| name.filter(|n| ours(n)))
+        .collect();
+    let mut taken = vec![records[shared_by].name.clone()];
+    taken.extend(names.iter().flatten().cloned());
+    for i in 0..records.len() {
+        if is_human(&records[i], config, i) || names[i].is_some() {
+            continue;
+        }
+        let number = i + 1;
+        let free = std::iter::once(format!("Computer {number}"))
+            .chain((1..).map(|n| format!("Computer {number} ({n})")))
+            .find(|name| !taken.iter().any(|t| same_name(t, name)));
+        taken.extend(free.clone());
+        names[i] = free;
+    }
+    names
 }
 
 #[cfg(test)]

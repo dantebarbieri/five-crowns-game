@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowDown, ArrowUp, Crown, Trash2, Undo2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input, NativeSelect } from '@/components/ui/field';
+import { ruleSets } from '@/lib/engine';
 import { ScorecardAccount, useDeleteSheet } from '@/components/scorecard-account';
 import {
   clearRound,
@@ -105,6 +106,7 @@ export function ScorecardSetupRoute() {
     // With the same players, the deal moves on to the next person.
     return previous ? (previous.firstDealer + 1) % previous.players.length : 0;
   });
+  const [rules, setRules] = useState(() => (from && getScorecard(from)?.details?.rules) || 'standard');
   const [problem, setProblem] = useState<string | null>(null);
   const filled = names.map((n) => n.trim()).filter(Boolean);
 
@@ -128,7 +130,7 @@ export function ScorecardSetupRoute() {
     }
     // The dealer is picked from the list with blanks in it.
     const dealerName = names[first]?.trim();
-    const game = createGame(filled, Math.max(0, filled.indexOf(dealerName)));
+    const game = createGame(filled, Math.max(0, filled.indexOf(dealerName)), new Date(), rules);
     if (!saveScorecard(game)) return setProblem('This browser would not save the sheet. Free some storage and try again.');
     navigate(`/scorecard/${game.id}`);
   };
@@ -205,6 +207,17 @@ export function ScorecardSetupRoute() {
               </option>
             ))}
           </NativeSelect>
+        </label>
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium">Rules</span>
+          <NativeSelect value={rules} onChange={(e) => setRules(e.target.value)}>
+            {ruleSets().map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </NativeSelect>
+          <span className="block text-sm text-muted-foreground">Only kept as a note. Scoring is the same.</span>
         </label>
         {problem && (
           <p role="alert" className="text-sm text-destructive">
@@ -293,7 +306,7 @@ function ScoreCell({
         {out && (
           <Crown
             aria-label="Went out"
-            className="pointer-events-none absolute top-1/2 right-1.5 size-3.5 -translate-y-1/2 text-amber-500"
+            className="pointer-events-none absolute top-1/2 right-1.5 size-3.5 -translate-y-1/2 text-primary"
           />
         )}
       </div>
@@ -386,6 +399,7 @@ export function ScorecardGameRoute() {
   const sum = totals(game);
   const ahead = leaders(game);
   const finished = live === null;
+  const rules = game.details?.rules && ruleSets().find((r) => r.id === game.details?.rules)?.name;
 
   return (
     <main className="mx-auto max-w-5xl space-y-5 gutter py-6">
@@ -397,6 +411,7 @@ export function ScorecardGameRoute() {
           <p className="text-sm text-muted-foreground">
             Started {when(game.startedAt)}.{' '}
             {live === null ? 'All eleven rounds are in.' : `Round ${live + 1}: ${dealer(game, live).name} deals.`}
+            {rules && ` Rules: ${rules}.`}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -452,13 +467,13 @@ export function ScorecardGameRoute() {
         <table className="w-full border-collapse text-sm">
           <thead>
             <tr className="border-b">
-              <th scope="col" className="sticky left-0 bg-card p-2 text-left font-medium">
+              <th scope="col" className="sticky left-0 z-10 bg-card p-2 text-left font-medium">
                 Wild
               </th>
               {game.players.map((p) => (
                 <th key={p.seatId} scope="col" className="p-2 text-center font-semibold">
                   <span className="inline-flex items-center gap-1">
-                    {ahead.includes(p.seatId) && <Crown aria-label="Leading" className="size-4 text-amber-500" />}
+                    {ahead.includes(p.seatId) && <Crown aria-label="Leading" className="size-4 text-primary" />}
                     {p.name}
                   </span>
                 </th>
@@ -469,9 +484,14 @@ export function ScorecardGameRoute() {
             {game.rounds.map((_, r) => (
               <tr
                 key={r}
-                className={cn('border-b last:border-0', r === active && 'bg-accent/60', r === live && 'font-medium')}
+                className={cn(
+                  'border-b last:border-0',
+                  // Solid, because the first column slides over the scores.
+                  r === active ? 'bg-[color-mix(in_oklab,var(--accent)_60%,var(--card))]' : 'bg-card',
+                  r === live && 'font-medium',
+                )}
               >
-                <th scope="row" className="sticky left-0 bg-inherit p-2 text-left font-normal">
+                <th scope="row" className="sticky left-0 z-10 bg-inherit p-2 text-left font-normal">
                   <span className="block font-display text-xl leading-none font-bold">{wildCard(r)}</span>
                   <span className="block max-w-20 truncate text-xs text-muted-foreground">
                     {dealer(game, r).name}
@@ -493,7 +513,7 @@ export function ScorecardGameRoute() {
           </tbody>
           <tfoot>
             <tr className="border-t-2">
-              <th scope="row" className="sticky left-0 bg-card p-2 text-left">
+              <th scope="row" className="sticky left-0 z-10 bg-card p-2 text-left">
                 Total
               </th>
               {game.players.map((p) => (
@@ -501,7 +521,7 @@ export function ScorecardGameRoute() {
                   key={p.seatId}
                   className={cn(
                     'p-2 text-center font-display text-xl font-bold tabular-nums',
-                    ahead.includes(p.seatId) && 'text-amber-600 dark:text-amber-400',
+                    ahead.includes(p.seatId) && 'text-primary',
                   )}
                 >
                   {sum[p.seatId]}

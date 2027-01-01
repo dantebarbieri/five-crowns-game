@@ -30,6 +30,12 @@ const ScorecardSetupRoute = lazy(() =>
 const ScorecardGameRoute = lazy(() =>
   import('@/routes/scorecard').then((m) => ({ default: m.ScorecardGameRoute })),
 );
+const SavedScorecardRoute = lazy(() =>
+  import('@/routes/saved-scorecard').then((m) => ({ default: m.SavedScorecardRoute })),
+);
+const SharedScorecardRoute = lazy(() =>
+  import('@/routes/saved-scorecard').then((m) => ({ default: m.SharedScorecardRoute })),
+);
 
 const TITLES: Record<string, string> = {
   play: 'New game',
@@ -170,6 +176,8 @@ export function App() {
               <Route path="party/:id" element={<PartyRoute />} />
               <Route path="gallery" element={<GalleryRoute />} />
               <Route path="scorecard" element={<ScorecardSetupRoute />} />
+              <Route path="scorecard/history/:id" element={<SavedScorecardRoute />} />
+              <Route path="scorecard/shared" element={<SharedScorecardRoute />} />
               <Route path="scorecard/:id" element={<ScorecardGameRoute />} />
               <Route path="*" element={<NotFound />} />
             </Route>

@@ -245,6 +245,14 @@ has nothing to check and the game has no replay. Sheets stay in `five-crowns.sco
 device, as `{version: 1, kind: "manual"}` JSON ready to be sent to an account later. The page never
 asks for an account or a token, so it works signed out and offline.
 
+The sheet also notes which rules were played, in `details.rules`. Scoring is the same, and sheets
+from before this was asked have none, so nothing may be assumed from its absence.
+
+A finished sheet saved to an account opens from the account's history at `/scorecard/history/:id`,
+and from a public link at `/scorecard/shared#<token>`. Both show the score sheet every other game
+has. The public page starts no account, and its token comes after the `#` so that it reaches no
+server's log.
+
 ## Online play
 
 `five-crowns-server` (axum) holds up to 100 rooms in memory and writes every action to

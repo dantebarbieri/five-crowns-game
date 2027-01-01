@@ -1,10 +1,12 @@
+import { readFileSync } from 'node:fs';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import { AccountsError } from '@danteb/accounts-client';
 import { retryDelays } from '@/components/scorecard-account';
 import { ScorecardGameRoute, ScorecardSetupRoute } from '@/routes/scorecard';
+import { loadEngine } from '@/lib/engine';
 import { createGame, getScorecard, ROUNDS, saveScorecard, setScore, type ManualGame } from '@/lib/scorecard';
 
 const state = vi.hoisted(() => ({
@@ -72,6 +74,7 @@ function open(path: string) {
   );
 }
 
+beforeAll(() => loadEngine(readFileSync('pkg/five_crowns_wasm_bg.wasm')));
 beforeEach(() => {
   localStorage.removeItem('five-crowns.scorecards');
   state.account = { id: 'me', kind: 'full', name: 'dante' };

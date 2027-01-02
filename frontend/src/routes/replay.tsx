@@ -7,6 +7,7 @@ import { BotBadge, botsOf, type SeatBot } from '@/components/game/bot-badge';
 import { BotTypes } from '@/components/game/bot-types';
 import { RoundResults, ScoreSheet } from '@/components/game/results';
 import { GameReview } from '@/components/game/review';
+import { Insights, type Focus } from '@/components/game/insights';
 import { ImportSave } from '@/components/import-save';
 import { Button } from '@/components/ui/button';
 import { NativeSelect } from '@/components/ui/field';
@@ -126,6 +127,7 @@ export function ReplayViewer({
   const bots = given ?? botsOf(seats);
   const [index, setIndex] = useState(0);
   const [viewer, setViewer] = useState<number | null>(null);
+  const [focus, setFocus] = useState<Focus | null>(null);
   const [playing, setPlaying] = useState(false);
   const [speed, setSpeed] = useState<keyof typeof STEP_MS>('normal');
   const { view, analysis } = useMemo(() => replay.frame(index, viewer), [replay, index, viewer]);
@@ -151,7 +153,7 @@ export function ReplayViewer({
           <NativeSelect
             className="mt-1"
             value={viewer ?? ''}
-            onChange={(e) => setViewer(e.target.value === '' ? null : Number(e.target.value))}
+            onChange={(e) => { setFocus(null); setViewer(e.target.value === '' ? null : Number(e.target.value)); }}
           >
             <option value="">All hands open</option>
             {seats.map((seat, i) => (
@@ -190,8 +192,9 @@ export function ReplayViewer({
             source={text}
             onOpen={() => setPlaying(false)}
             initial={viewer ?? ownSeat ?? 0}
-            jump={(index, seat) => {
-              setViewer(seat);
+            jump={(index, selected) => {
+              setFocus(selected);
+              setViewer(selected.seat);
               go(index);
             }}
           />
@@ -240,6 +243,7 @@ export function ReplayViewer({
         </span>
       </div>
 
+      {focus && <Insights focus={focus} position={index} name={seats[focus.seat].name} go={go} close={() => setFocus(null)} />}
       <div className="space-y-4 rounded-xl bg-felt p-2 sm:p-5">
         <div className="flex items-center justify-between gap-2 text-felt-foreground">
           <p className="text-sm" aria-live="polite">

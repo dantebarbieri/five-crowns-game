@@ -34,7 +34,7 @@ test('a whole game against bots, then its replay', async ({ page, browserName })
   await expect(page.getByRole('heading', { name: /wins?$|share the win/ })).toBeVisible();
   await page.getByRole('button', { name: 'Review moves' }).click();
   await expect(page.getByText('Deck luck:')).toBeVisible();
-  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click();
   await page.getByRole('button', { name: 'Watch the replay' }).click();
   await expect(page.getByRole('heading', { name: 'Replay' })).toBeVisible();
   await expect(page.getByText(/^Best arrangement/)).toHaveCount(3);
@@ -47,8 +47,22 @@ test('a whole game against bots, then its replay', async ({ page, browserName })
   await expect(page.getByRole('heading', { name: /wins?$|share the win/ })).toBeVisible();
   await page.getByRole('button', { name: 'Review moves' }).click();
   await page.getByLabel('Review player').selectOption('1');
-  await page.getByRole('button', { name: /^See move / }).first().click();
+  const filters = page.getByRole('group', { name: 'Filter decisions' });
+  const category = filters.getByRole('button', { name: / ([2-9]|\d{2,})$/ }).first();
+  const label = await category.getAttribute('aria-label');
+  await category.click();
+  const links = page.getByRole('button', { name: /^See move / });
+  await expect(links).toHaveCount(Number(label!.split(' ').at(-1)));
+  const positions = (await links.allTextContents()).map((s) => String(Number(s.slice(9)) - 1));
+  await links.first().click();
   await expect(page.getByLabel('See the game as')).toHaveValue('1');
+  await expect(page.getByRole('slider')).toHaveValue(positions[0]);
+  await page.getByRole('button', { name: 'Next insight' }).click();
+  await expect(page.getByRole('slider')).toHaveValue(positions[1]);
+  await page.getByRole('button', { name: 'Previous insight' }).click();
+  await expect(page.getByRole('slider')).toHaveValue(positions[0]);
+  await page.getByLabel('See the game as').selectOption('0');
+  await expect(page.getByRole('region', { name: 'Replay insights' })).toHaveCount(0);
 });
 
 test('a few turns with every animation on', async ({ page }) => {

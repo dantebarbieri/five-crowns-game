@@ -11,6 +11,7 @@ import {
 import { NativeSelect } from '@/components/ui/field';
 import { reviewGame } from '@/lib/engine';
 import type { Review } from '@/types';
+import { compare, Filters, Mark, type Focus, type Grade } from './insights';
 
 const basis = {
   draw: 'after the best discard, averaging unseen copies for the deck',
@@ -21,57 +22,51 @@ const basis = {
   score: 'on the last turn, counting the melds actually laid down against the best layout',
 };
 
-function Summary({ review, jump }: { review: Review; jump?: (index: number) => void }) {
+function Summary({ review, jump }: { review: Review; jump?: (index: number, moves: Review['moves'], filter: Grade | null) => void }) {
   const { moves, draws, luck, estimate } = review;
+  const [filter, setFilter] = useState<Grade | null>(null);
+  const shown = filter ? moves.filter(m => m.grade === filter) : moves;
   return (
     <div className="space-y-3 text-sm">
       <div className="rounded-lg bg-muted p-3">
         <p className="font-semibold">
-          {moves.length} decisions · {moves.filter((m) => m.cost <= m.other_cost + 0.05).length} best or tied
+          {moves.length} decisions · {moves.filter((m) => ['Best', 'Great', 'Brilliant', 'Close'].includes(m.grade)).length} best or close
         </p>
         <p>
           {estimate
             ? `About ${estimate.rating} Elo this game (rough range ${estimate.lower} to ${estimate.upper})`
             : 'Too little comparable bot data for a reliable Elo estimate.'}
         </p>
-        <p>
-          Compared with rated bots under these rules. The range covers about 90% of held-out bot games. Human play may
-          differ. Official ratings are unchanged.
-        </p>
       </div>
       <p>
         <strong>Deck luck:</strong>{' '}
         {draws
           ? `Across ${draws} deck draws, the cards left ${Math.abs(luck).toFixed(1)} ${luck >= 0 ? 'fewer' : 'more'} points than expected with the best discard each time.`
-          : 'No deck draws.'}{' '}
-        This measures draws only, separate from choices and the initial deals.
+          : 'No deck draws.'}
       </p>
-      <p>
-        Lower is better. Estimates use only what this seat could see. They assume unseen copies are equally likely and
-        ignore opponents’ plans. Stand-ins and timed moves count for the seat.
-      </p>
+      <Filters moves={moves} active={filter} select={setFilter} />
+      {filter && <Button variant="outline" onClick={() => setFilter(null)}>Show all decisions</Button>}
+      <details>
+        <summary className="cursor-pointer py-2">How to read this review</summary>
+        <p>Best saves points. Great saves at least five. Brilliant gives up points now but saves at least three on the next-draw forecast. A gap through 0.05 is Close. Missing three points is a Mistake and ten is a Blunder. Smaller misses are Inaccuracies. Missed exit means you could go out for zero.</p>
+        <p>The rough range covers about 90% of held-out bot games. Human play may differ. Official ratings are unchanged. Deck luck excludes deals.</p>
+        <p>
+          Lower is better. Estimates use only what this seat could see. They assume unseen copies are equally likely and
+          ignore opponents’ plans. Stand-ins and timed moves count for the seat.
+        </p>
+      </details>
       <ol className="divide-y">
-        {moves.map((m) => {
-          const difference = m.cost - m.other_cost;
-          const verdict =
-            m.kind === 'pass'
-              ? 'Could go out'
-              : Math.abs(difference) <= 0.05
-                ? 'Close call'
-                : difference < 0
-                  ? 'Good choice'
-                  : 'Worth another look';
+        {shown.map((m) => {
           return (
             <li key={m.index} className="space-y-1 py-3">
               <p className="font-semibold">
-                Round {m.round} · Move {m.index + 1} · {verdict}
+                <Mark grade={m.grade} /> · Round {m.round}
               </p>
-              <p>
-                {m.played}: {m.cost.toFixed(1)} points. Alternative: {m.alternative} ({m.other_cost.toFixed(1)}).
-              </p>
-              <p className="text-muted-foreground">Points {basis[m.kind]}.</p>
+              <details><summary className="cursor-pointer py-1">{m.played}</summary>
+                <p>{compare(m)}</p><p className="text-muted-foreground">Points {basis[m.kind]}.</p>
+              </details>
               {jump && (
-                <Button variant="outline" onClick={() => jump(m.index)}>
+                <Button variant="outline" onClick={() => jump(m.index, shown, filter)}>
                   See move {m.index + 1}
                 </Button>
               )}
@@ -88,7 +83,7 @@ interface Props {
   source: Review | string | (() => string);
   onOpen?: () => void;
   initial?: number;
-  jump?: (index: number, seat: number) => void;
+  jump?: (index: number, focus: Focus) => void;
 }
 
 export function GameReview({ names, source, initial = 0, jump, onOpen }: Props) {
@@ -135,12 +130,13 @@ export function GameReview({ names, source, initial = 0, jump, onOpen }: Props) 
         )}
         {review ? (
           <Summary
+            key={seat}
             review={review}
             jump={
               jump &&
-              ((index) => {
+              ((index, moves, filter) => {
                 setOpen(false);
-                jump(index, seat);
+                jump(index, { seat, moves, filter });
               })
             }
           />

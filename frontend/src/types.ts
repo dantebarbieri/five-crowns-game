@@ -168,6 +168,7 @@ export interface Review {
   luck: number;
   estimate: { rating: number; lower: number; upper: number } | null;
   moves: {
+    grade: 'Brilliant' | 'Great' | 'Best' | 'Close' | 'Inaccuracy' | 'Mistake' | 'Blunder' | 'Missed exit';
     index: number;
     round: number;
     kind: 'draw' | 'next' | 'finish' | 'score' | 'pass' | 'now';

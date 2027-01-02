@@ -11,6 +11,7 @@ use serde::Serialize;
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct Decision {
+    pub grade: &'static str,
     pub index: usize,
     pub round: usize,
     pub kind: &'static str,
@@ -88,6 +89,26 @@ fn average(mut hand: Trial, wild: u8, cards: &[(Card, f64)]) -> f64 {
     points / total.max(1.)
 }
 
+fn grade(kind: &str, saved: f64, sacrifice: bool) -> &'static str {
+    if kind == "pass" && saved.abs() <= 0.05 {
+        "Missed exit"
+    } else if saved.abs() <= 0.05 {
+        "Close"
+    } else if saved >= 3. && sacrifice {
+        "Brilliant"
+    } else if saved >= 5. {
+        "Great"
+    } else if saved > 0. {
+        "Best"
+    } else if saved > -3. {
+        "Inaccuracy"
+    } else if saved > -10. {
+        "Mistake"
+    } else {
+        "Blunder"
+    }
+}
+
 fn compare(
     v: &StrategyView,
     index: usize,
@@ -100,6 +121,7 @@ fn compare(
         .filter(|o| o.0 != played.0)
         .min_by(|a, b| a.1.total_cmp(&b.1))?;
     Some(Decision {
+        grade: grade(kind, other_cost - played.1, false),
         index,
         round: v.round + 1,
         kind,
@@ -149,6 +171,11 @@ fn discard(
     kept: usize,
 ) -> Option<Decision> {
     let scores = discard_options(v.hand, v.wild_rank);
+    // A non-obvious discard accepts more deadwood now to improve the forecast.
+    let sacrifice = scores
+        .iter()
+        .find(|(c, _)| *c == card)
+        .is_some_and(|(_, paid)| scores.iter().any(|(_, cost)| cost < paid));
     let finish = !v.final_turn && scores.iter().any(|s| s.1 == 0);
     let cards = candidates(v, kept);
     let forecast = !v.final_turn && !finish && !cards.is_empty();
@@ -197,7 +224,11 @@ fn discard(
     } else {
         "now"
     };
-    compare(v, index, kind, played?, options)
+    let mut choice = compare(v, index, kind, played?, options)?;
+    if forecast && sacrifice {
+        choice.grade = grade(kind, choice.other_cost - choice.cost, true);
+    }
+    Some(choice)
 }
 
 impl SavedGame {
@@ -248,6 +279,17 @@ mod tests {
     use crate::rules::{RULES_IDS, rules_by_id};
     use crate::simulator::play_game;
     use crate::strategies::strategy_by_name;
+
+    #[test]
+    fn grades_distinguish_forecast_sacrifices_and_unpriced_exits() {
+        assert_eq!(grade("pass", 0., false), "Missed exit");
+        assert_eq!(grade("next", 3., true), "Brilliant");
+        assert_eq!(grade("next", 3., false), "Best");
+        assert_eq!(grade("draw", 5., false), "Great");
+        assert_eq!(grade("draw", -0.05, false), "Close");
+        assert_eq!(grade("score", -3., false), "Mistake");
+        assert_eq!(grade("score", -10., false), "Blunder");
+    }
 
     #[test]
     fn hidden_cards_cannot_change_a_recommendation() {

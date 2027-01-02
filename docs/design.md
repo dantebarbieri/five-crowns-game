@@ -255,6 +255,13 @@ minus actual best immediate scores on deck draws, including forced draws. It exc
 opponents' choices and the player's subsequent mistakes. These local comparisons ignore
 defense and do not add up to a prediction of the final score.
 
+Review icons group these comparisons without changing Elo. A gap through 0.05 points is
+Close, except a declined zero-point exit is flagged separately. Saving at least five
+points earns Great. Brilliant requires a discard that leaves more unmatched points now
+but beats every alternative by at least three points on the next-draw forecast. Other
+improvements earn Best. Shortfalls are Inaccuracy, Mistake from three points, or Blunder
+from ten. Replay arrows visit the selected seat's matching positions before the move.
+
 `cargo run --release -p five-crowns-core --example review_calibration` runs 120 games for
 each rated bot under each supported rule set, against mixed tables of two to seven. Refit
 when the bots, ratings or analysis change. Fit the bot's display rating to the log of one
